@@ -5,6 +5,15 @@ on:
     branches: [ release ]
     paths-ignore:
       - 'CHANGELOG.md'
+  # To release again by hand, for instance after a failed run, choose the release branch
+  # under "Run workflow". On any other branch the jobs are skipped.
+  workflow_dispatch:
+
+# Never two releases at the same time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
   IMAGE_NAME: ${{ vars.IMAGE_NAME }}
   GITHUB_USERNAME: ${{ github.actor }}
@@ -17,6 +26,7 @@ env:
 
 jobs:
   test:
+    if: github.ref == 'refs/heads/release'
     runs-on: "ubuntu-latest"
     strategy:
       matrix:
@@ -38,6 +48,7 @@ jobs:
         run: ./mvnw -B test
 
   release:
+    if: github.ref == 'refs/heads/release'
     runs-on: ubuntu-latest
     needs: test
     steps:
