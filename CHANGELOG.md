@@ -1,3 +1,19 @@
+## [1.102.1](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.102.0...nanopub-1.102.1) (2026-11-30)
+
+### Dependency updates
+
+* **core-deps:** update dependency com.google.guava:guava to v33.8.0 ([347e5fc](https://github.com/Nanopublication/nanopub-java/commit/347e5fcaddefcc13008d18660cfa34788a163022))
+* **deps:** require Python 3.10 for the docs and update their vulnerable dependencies ([b54e29d](https://github.com/Nanopublication/nanopub-java/commit/b54e29de9fa4e1769f7a41a57fa414a33a92d675))
+* **deps:** update the release tooling to semantic-release 26 on Node 26 ([ae83b42](https://github.com/Nanopublication/nanopub-java/commit/ae83b427060e067f81379effdcfbf59a922d68e6))
+
+### Build and continuous integration
+
+* allow starting a release by hand ([ae2bef5](https://github.com/Nanopublication/nanopub-java/commit/ae2bef53f90ebc57120bfab27a6f16cc6d9a5247))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([1bca4b7](https://github.com/Nanopublication/nanopub-java/commit/1bca4b715f72e558d5e102935c56e9fd5e643052))
+
 ## [1.102.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.101.0...nanopub-1.102.0) (2026-11-28)
 
 ### Features
