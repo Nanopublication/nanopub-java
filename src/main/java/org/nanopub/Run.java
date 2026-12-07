@@ -107,6 +107,7 @@ public class Run {
             runClass = runnableClassesByShortcut.get(cmd);
         }
         if (runClass != null) {
+            CliRunner.setProgramName("np " + cmd);
             try {
                 runClass.getMethod("main", String[].class).invoke(runClass, (Object) cmdArgs);
             } catch (Exception ex) {
@@ -114,7 +115,7 @@ public class Run {
                 ex.printStackTrace();
                 System.exit(1);
             }
-        } else if (cmd.equals("help")) {
+        } else if (cmd.equals("help") || cmd.equals("--help")) {
             System.err.println("Nanopub-java version: " + nanopub_java_version);
             System.err.println("Available commands:");
             for (Class<?> c : runnableClasses) {

@@ -57,21 +57,31 @@ Some commands are grouped as subcommands of the `op` command. You can list those
 - build / Build
 - tar / Tar
 
-To get more information on the usage of a command just type it in. E.g.
+To get the usage of a command and its options, give it `--help`. E.g.
 
-```np check```
+```np check --help```
 
 will output:
 
 ```
-Usage: <main class> [options] input-nanopubs
+Usage: np check [options] input-nanopubs
+
   Options:
+    --help
+      Show this usage text and exit
+    -n, --network
+      Also check against the network: a new version against the one it
+      supersedes, the template links, and governance by a space
+      Default: false
     -s
       Load nanopubs from given SPARQL endpoint
     -v
       Verbose
       Default: false
 ```
+
+This works for the subcommands of `op` too, as in `np op filter --help`. The usage text goes to
+standard output, and the exit status is 0.
 
 ## Keys and Profile
 
@@ -175,6 +185,8 @@ Whether a nanopublication is what its templates describe is another check: `np c
 ```
 Usage: np check-template [options] input-nanopubs
   Options:
+    --help
+      Show this usage text and exit
     -t
       File with a template nanopub to use instead of retrieving it; can be
       given several times
@@ -213,6 +225,8 @@ check against a template that is not published yet, give its file with `-t`:
 ```
 Usage: np fill [options] requests
   Options:
+    --help
+      Show this usage text and exit
     --profile
       Profile file for the creator IRI if neither -c nor the request gives
       one, defaults to ~/.nanopub/profile.yaml
