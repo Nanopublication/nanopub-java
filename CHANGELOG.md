@@ -1,3 +1,37 @@
+## [1.103.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.102.1...nanopub-1.103.0) (2026-12-07)
+
+### Features
+
+* **cli:** give every command a --help option ([acadf9a](https://github.com/Nanopublication/nanopub-java/commit/acadf9adb40bf1979c8f72ae2920d51e06708ee2)), closes [#261](https://github.com/Nanopublication/nanopub-java/issues/261)
+* **cli:** show log lines only from the level of warnings ([a2cc774](https://github.com/Nanopublication/nanopub-java/commit/a2cc77410fd91b2c8ad6be49defa08e9626cf83e)), closes [#263](https://github.com/Nanopublication/nanopub-java/issues/263)
+* **fill:** give the label of a value with param_<name>__label ([a0c118a](https://github.com/Nanopublication/nanopub-java/commit/a0c118a9e8eb71432cb29342d0ca12a9d3128ed1)), closes [#258](https://github.com/Nanopublication/nanopub-java/issues/258)
+* **fill:** name registries with -u, and an unpublished source by its file ([b8ea466](https://github.com/Nanopublication/nanopub-java/commit/b8ea466c31609663b47fd6f11c57b6d2146f4ce0)), closes [#259](https://github.com/Nanopublication/nanopub-java/issues/259)
+* **fill:** print the parameters of a template with --params-of ([3711a74](https://github.com/Nanopublication/nanopub-java/commit/3711a74f45e8c8ceec378899a1fc145673fcb53e)), closes [#260](https://github.com/Nanopublication/nanopub-java/issues/260)
+* **fill:** use the latest version for a version-independent IRI ([d5c591d](https://github.com/Nanopublication/nanopub-java/commit/d5c591d7783dd39c0356d8cdd0a3cfd2eacd4333)), closes [#264](https://github.com/Nanopublication/nanopub-java/issues/264)
+* **services:** add GovernedVersions, the version resolution rule ([a0d77cb](https://github.com/Nanopublication/nanopub-java/commit/a0d77cb79678c48f4799a655078a547af5d7f819)), references [knowledgepixels/nanodash#968](https://github.com/knowledgepixels/nanodash/issues/968)
+
+### Dependency updates
+
+* **core-deps:** update dependency org.mongodb:mongodb-driver-sync to v5.15.0 ([13cfdcd](https://github.com/Nanopublication/nanopub-java/commit/13cfdcd17e55d688ff97025c206dcde9b4df47a1))
+* **deps:** update dependency mkdocstrings-python to v1.19.0 ([616ac31](https://github.com/Nanopublication/nanopub-java/commit/616ac3174a6528631ff300713bc7b7da921e3bf4))
+
+### Documentation
+
+* **cli:** add a first path from values in JSON to a published nanopublication ([dd7c7ab](https://github.com/Nanopublication/nanopub-java/commit/dd7c7ab289ed3be0f8fa3dff7896593764953179)), closes [#262](https://github.com/Nanopublication/nanopub-java/issues/262)
+
+### Tests
+
+* **deps:** update dependency org.mockito:mockito-core to v5.25.0 ([86250b4](https://github.com/Nanopublication/nanopub-java/commit/86250b41bb9b992f6b1757b10e850d03c398b2c9))
+
+### Build and continuous integration
+
+* **deps:** update actions/setup-node action to v7.2.0 ([53fd619](https://github.com/Nanopublication/nanopub-java/commit/53fd619d0adef99dceffe1e3a5d920eddeaf4347))
+* **deps:** update dependency org.codehaus.mojo:build-helper-maven-plugin to v3.9.0 ([ec4b4ef](https://github.com/Nanopublication/nanopub-java/commit/ec4b4ef5ea055b47c376a5bb3b29810aa888f631))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([8ac16e2](https://github.com/Nanopublication/nanopub-java/commit/8ac16e252dc21a15184c410e4d29c12170ebdf96))
+
 ## [1.102.1](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.102.0...nanopub-1.102.1) (2026-11-30)
 
 ### Dependency updates
