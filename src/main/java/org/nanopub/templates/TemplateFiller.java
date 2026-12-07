@@ -17,6 +17,7 @@ import org.nanopub.NanopubAlreadyFinalizedException;
 import org.nanopub.NanopubCreator;
 import org.nanopub.NanopubUtils;
 import org.nanopub.NanopubWithNs;
+import org.nanopub.extra.services.GovernedVersions;
 import org.nanopub.templates.FillRequest.Mode;
 import org.nanopub.vocabulary.KPXL;
 import org.nanopub.vocabulary.NPX;
@@ -55,10 +56,28 @@ import java.util.regex.Pattern;
  * the link to an existing nanopublication if there is one (see {@link Mode}), the templates
  * the assertion template requires, and those the request names. A template the request names
  * takes the place of one of these if it is another version of it, or gives the same
- * statements. All templates are used at exactly the version named.
+ * statements.
+ * <p>
+ * A template is named by one of its versions, or by its version-independent IRI:
+ * <ul>
+ *   <li>A version is named by the IRI of its template node, or by the URI of its
+ *       nanopublication. The template is then used at exactly that version, also if there is
+ *       a later one.</li>
+ *   <li>The version-independent IRI is what the versions of a template say they are versions
+ *       of ({@code dct:isVersionOf} on the template node). The template is then used at its
+ *       latest version, which is found by the rule of {@link GovernedVersions}, starting from
+ *       the version in the nanopublication that the IRI is in. An IRI without an artifact
+ *       code names no such nanopublication, and is refused.</li>
+ *   <li>For the assertion template, a request can ask for the latest version of the version
+ *       it names ({@link FillRequest#setLatestTemplateVersion(boolean)}).</li>
+ * </ul>
+ * An IRI that is neither is refused, and so is a request whose latest version cannot be
+ * looked up: no other version is used in its place. The nanopublication names the versions
+ * it was made from ({@code nt:wasCreatedFromTemplate} and so on).
  * <p>
  * The nanopublication is not signed, and its URI is a temporary one that it loses when it is
- * signed. A filler looks nothing up: the labels of values chosen from a list
+ * signed. Apart from the latest version of a template, where that is asked for, a filler
+ * looks nothing up: the labels of values chosen from a list
  * ({@code nt:hasLabelFromApi}) are stated only as far as the request gives them, for an IRI
  * ({@link FillRequest#setLabelFromApi(String, String)}) or along with the value of a
  * placeholder ({@link TemplateValues#setLabel(String, String)}).
@@ -110,7 +129,11 @@ public class TemplateFiller {
     private static final ValueFactory vf = SimpleValueFactory.getInstance();
 
     private final NanopubResolver resolver;
+    private final GovernedVersions.Lookups versionLookups;
+    // The templates as retrieved by the artifact code in what a request names.
     private final Map<String, Template> templates = new HashMap<>();
+    // The latest versions that were looked up, by what they were looked up for.
+    private final Map<String, Template> latestVersions = new HashMap<>();
 
     /**
      * Creates a filler that retrieves templates from the nanopublication network.
@@ -126,7 +149,21 @@ public class TemplateFiller {
      * @param resolver retrieves nanopublications by their ID
      */
     public TemplateFiller(NanopubResolver resolver) {
+        this(resolver, GovernedVersions.lookups(Objects.requireNonNull(resolver, "resolver")::getNanopub));
+    }
+
+    /**
+     * Creates a filler that retrieves nanopublications with the given resolver, and finds
+     * the latest version of a template with the given lookups.
+     *
+     * @param resolver       retrieves nanopublications by their ID
+     * @param versionLookups answers the lookups of
+     *                       {@link GovernedVersions#resolve(Nanopub, GovernedVersions.Lookups)};
+     *                       a lookup that fails has to throw
+     */
+    public TemplateFiller(NanopubResolver resolver, GovernedVersions.Lookups versionLookups) {
         this.resolver = Objects.requireNonNull(resolver, "resolver");
+        this.versionLookups = Objects.requireNonNull(versionLookups, "versionLookups");
     }
 
     /**
@@ -141,14 +178,14 @@ public class TemplateFiller {
         Objects.requireNonNull(request, "request");
         List<String> problems = new ArrayList<>();
 
-        Template assertionTemplate = getTemplate(request.getTemplate(), "assertion", problems);
+        Template assertionTemplate = getTemplate(request.getTemplate(), request.usesLatestTemplateVersion(), "assertion", problems);
         if (assertionTemplate == null) throw new TemplateFillException(problems);
         Nanopub source = getSource(request, problems);
 
         IRI defaultProvenance = assertionTemplate.getDefaultProvenance();
         String provenanceId = request.getProvenanceTemplate() != null ? request.getProvenanceTemplate()
                 : defaultProvenance != null ? defaultProvenance.stringValue() : DEFAULT_PROVENANCE_TEMPLATE;
-        Template provenanceTemplate = getTemplate(provenanceId, "provenance", problems);
+        Template provenanceTemplate = getTemplate(provenanceId, false, "provenance", problems);
         Map<Template, TemplateValues> pubinfoTemplates = getPubinfoTemplates(request, assertionTemplate, problems);
         if (!problems.isEmpty()) throw new TemplateFillException(problems);
 
@@ -160,7 +197,11 @@ public class TemplateFiller {
         List<GraphFill> pubinfos = new ArrayList<>();
         for (Map.Entry<Template, TemplateValues> e : pubinfoTemplates.entrySet()) {
             // The number is the one the template has in the request, for the names in messages.
-            int number = request.getPubinfoTemplates().indexOf(e.getKey().getId()) + 1;
+            int number = 0;
+            List<String> namedTemplates = request.getPubinfoTemplates();
+            for (int i = 0; i < namedTemplates.size() && number == 0; i++) {
+                if (getKnownTemplate(namedTemplates.get(i)) == e.getKey()) number = i + 1;
+            }
             boolean named = number > 0;
             if (!named) number = request.getPubinfoTemplates().size() + 1;
             GraphFill pubinfo = new GraphFill(e.getKey(), e.getValue(), "piparam" + number + "_", "publication info", nanopubUri, request, null);
@@ -182,19 +223,112 @@ public class TemplateFiller {
 
     // ---------- the templates ----------
 
-    private Template getTemplate(String id, String kind, List<String> problems) {
-        Template template = templates.get(id);
-        if (template == null && !templates.containsKey(id)) {
-            try {
-                template = new Template(id, resolver);
-            } catch (MalformedTemplateException ex) {
-                problems.add("The template <" + id + "> cannot be used: " + ex.getMessage());
-            } catch (RuntimeException ex) {
-                problems.add("The template <" + id + "> cannot be retrieved: " + ex);
-            }
-            if (template != null) templates.put(id, template);
+    /**
+     * Gives the template that a request is filled with if it names the given IRI: the
+     * version the IRI names, or the latest version if the IRI is the version-independent
+     * IRI of a template, or if the latest version is asked for.
+     *
+     * @param id     the IRI of the template node of a version, the URI of the
+     *               nanopublication of a version, or the version-independent IRI of a
+     *               template
+     * @param latest true to give the latest version also for an IRI that names a version
+     * @return the template, at the version that is used
+     * @throws TemplateFillException if the IRI names no template, or if the latest version
+     *                               cannot be looked up
+     */
+    public Template getTemplate(String id, boolean latest) throws TemplateFillException {
+        Template named = getNamedTemplate(id);
+        if (!latest && namesVersion(named, id)) return named;
+        Template latestVersion = latestVersions.get(id);
+        if (latestVersion == null) {
+            latestVersion = getLatestVersion(id, named);
+            latestVersions.put(id, latestVersion);
         }
-        if (template == null) return null;
+        return latestVersion;
+    }
+
+    /**
+     * Says whether the given IRI names a version of a template, as opposed to the
+     * version-independent IRI of a template, for which the latest version is used.
+     *
+     * @param id the IRI that a request names a template by
+     * @return true if it names a version, false if it is a version-independent IRI
+     * @throws TemplateFillException if the IRI names no template
+     */
+    public boolean namesVersion(String id) throws TemplateFillException {
+        return namesVersion(getNamedTemplate(id), id);
+    }
+
+    // The template in the nanopublication that the given IRI is in.
+    private Template getNamedTemplate(String id) throws TemplateFillException {
+        Template template = templates.get(id);
+        if (template != null) return template;
+        try {
+            template = new Template(id, resolver);
+        } catch (MalformedTemplateException ex) {
+            if (LocalNanopubs.getArtifactCode(id) == null) {
+                throw new TemplateFillException("The template <" + id + "> cannot be found by this IRI: it has no artifact code, and so does not say"
+                        + " which nanopublication the template is in. Name a version of the template instead");
+            }
+            throw new TemplateFillException("The template <" + id + "> cannot be used: " + ex.getMessage());
+        } catch (RuntimeException ex) {
+            throw new TemplateFillException("The template <" + id + "> cannot be retrieved: " + ex);
+        }
+        templates.put(id, template);
+        return template;
+    }
+
+    // Whether the IRI names the template that was retrieved for it: the nanopublication as a
+    // whole (nothing follows its artifact code), or the template node. If not, it has to be
+    // what that template is a version of. The nanopublication is found by the artifact code
+    // alone, so anything else would be taken for the template without this.
+    private static boolean namesVersion(Template template, String id) throws TemplateFillException {
+        String artifactCode = LocalNanopubs.getArtifactCode(id);
+        if (template.hasId(id) || artifactCode == null || id.endsWith(artifactCode)) return true;
+        IRI versionIndependentIri = template.getVersionIndependentIri();
+        if (versionIndependentIri != null && versionIndependentIri.stringValue().equals(id)) return false;
+        throw new TemplateFillException("There is no template <" + id + ">: the nanopublication <" + template.getNanopub().getUri() + "> has the template <"
+                + template.getId() + ">" + (versionIndependentIri == null ? "" : ", a version of <" + versionIndependentIri + ">"));
+    }
+
+    // The latest version of a template, starting from the version that was retrieved for
+    // what the request names. That it cannot be looked up is a failure: the version at hand
+    // is not used in its place, as it can be an old one.
+    private Template getLatestVersion(String id, Template pinned) throws TemplateFillException {
+        String pinId = pinned.getNanopub().getUri().stringValue();
+        GovernedVersions.Resolution resolution;
+        try {
+            resolution = GovernedVersions.resolve(pinned.getNanopub(), versionLookups);
+        } catch (RuntimeException ex) {
+            throw new TemplateFillException("The latest version of the template <" + id + "> cannot be looked up: "
+                    + (ex.getMessage() != null ? ex.getMessage() : ex.toString()));
+        }
+        if (resolution.staysAt(pinId)) return pinned;
+        // The version as the query names it, or else the template the nanopublication has.
+        String latestId = resolution.versionIri() != null ? resolution.versionIri() : resolution.nanopubId();
+        try {
+            return new Template(latestId, resolver);
+        } catch (MalformedTemplateException ex) {
+            throw new TemplateFillException("The latest version of the template <" + id + "> is <" + latestId + ">, which cannot be used: " + ex.getMessage());
+        } catch (RuntimeException ex) {
+            throw new TemplateFillException("The latest version of the template <" + id + "> is <" + latestId + ">, which cannot be retrieved: " + ex);
+        }
+    }
+
+    // The template that was used for what a request names, if it was retrieved.
+    private Template getKnownTemplate(String id) {
+        Template latestVersion = latestVersions.get(id);
+        return latestVersion != null ? latestVersion : templates.get(id);
+    }
+
+    private Template getTemplate(String id, boolean latest, String kind, List<String> problems) {
+        Template template;
+        try {
+            template = getTemplate(id, latest);
+        } catch (TemplateFillException ex) {
+            problems.addAll(ex.getProblems());
+            return null;
+        }
         String actual = template.isProvenanceTemplate() ? "provenance" : template.isPubinfoTemplate() ? "publication info" : "assertion";
         if (!actual.equals(kind)) {
             problems.add("The template <" + id + "> is a template for the " + actual + ", not for the " + kind);
@@ -225,7 +359,7 @@ public class TemplateFiller {
     private Map<Template, TemplateValues> getPubinfoTemplates(FillRequest request, Template assertionTemplate, List<String> problems) {
         Map<Template, TemplateValues> requested = new LinkedHashMap<>();
         for (String id : request.getPubinfoTemplates()) {
-            Template template = getTemplate(id, "publication info", problems);
+            Template template = getTemplate(id, false, "publication info", problems);
             if (template != null) requested.put(template, request.getPubinfoValues(id));
         }
         List<String> standard = new ArrayList<>(List.of(CREATOR_PUBINFO_TEMPLATE, LICENSE_PUBINFO_TEMPLATE));
@@ -237,7 +371,7 @@ public class TemplateFiller {
         }
         Map<Template, TemplateValues> result = new LinkedHashMap<>();
         for (String id : standard) {
-            Template template = getTemplate(id, "publication info", problems);
+            Template template = getTemplate(id, false, "publication info", problems);
             if (template == null) continue;
             Template inRequest = null;
             for (Template t : requested.keySet()) {

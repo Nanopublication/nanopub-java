@@ -31,7 +31,11 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>{@code template}, the template of the assertion; {@code prtemplate}, the template of
  *       the provenance; {@code pitemplate1}, {@code pitemplate2} and so on, templates of the
- *       publication info;</li>
+ *       publication info. A template is named by one of its versions, which is then the one
+ *       used, or by its version-independent IRI, for which its latest version is used (see
+ *       {@link TemplateFiller});</li>
+ *   <li>{@code template-version=latest}, to use the latest version of the assertion template
+ *       in place of the version that {@code template} names;</li>
  *   <li>{@code param_<name>}, the value of a placeholder of the assertion template;
  *       {@code prparam_<name>} and {@code piparam<N>_<name>} for the provenance template and
  *       for the publication info template of that number. See {@link TemplateValues} for the
@@ -120,6 +124,7 @@ public class FillRequest implements Serializable {
             Map.entry("values-from-query-mapping", "values are not read from a query; give them as parameters"));
 
     private final String template;
+    private boolean latestTemplateVersion;
     private final TemplateValues values = new TemplateValues();
     private String provenanceTemplate;
     private final TemplateValues provenanceValues = new TemplateValues();
@@ -139,7 +144,8 @@ public class FillRequest implements Serializable {
     /**
      * Creates a request for the given assertion template.
      *
-     * @param template the ID of the assertion template, at the version to use
+     * @param template the ID of the assertion template: the version to use, or the
+     *                 version-independent IRI of the template, for its latest version
      */
     public FillRequest(String template) {
         if (template == null || template.isBlank()) throw new IllegalArgumentException("No template given");
@@ -151,6 +157,28 @@ public class FillRequest implements Serializable {
      */
     public String getTemplate() {
         return template;
+    }
+
+    /**
+     * Sets whether the latest version of the assertion template is used in place of the
+     * version the request names, as {@code template-version=latest} makes the publishing form
+     * of Nanodash do. This has no effect on the templates of the provenance and the
+     * publication info.
+     *
+     * @param latestTemplateVersion true to use the latest version of the assertion template
+     * @return this object
+     */
+    public FillRequest setLatestTemplateVersion(boolean latestTemplateVersion) {
+        this.latestTemplateVersion = latestTemplateVersion;
+        return this;
+    }
+
+    /**
+     * @return true if the latest version of the assertion template is used in place of the
+     * version the request names
+     */
+    public boolean usesLatestTemplateVersion() {
+        return latestTemplateVersion;
     }
 
     /**
@@ -554,6 +582,7 @@ public class FillRequest implements Serializable {
     public Map<String, String> toParams() {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("template", template);
+        if (latestTemplateVersion) params.put("template-version", "latest");
         values.toParams().forEach((name, text) -> params.put("param_" + name, text));
         if (provenanceTemplate != null) params.put("prtemplate", provenanceTemplate);
         provenanceValues.toParams().forEach((name, text) -> params.put("prparam_" + name, text));
@@ -633,9 +662,8 @@ public class FillRequest implements Serializable {
             } else if (key.equals("namespace")) {
                 request.setNamespace(value);
             } else if (key.equals("template-version")) {
-                if (value.equals("latest")) {
-                    problems.add("The parameter 'template-version=latest' is not supported: a template is used at exactly the version named");
-                }
+                // Any other value leaves the template at the version named, as in the form.
+                request.setLatestTemplateVersion(value.equals("latest"));
             } else if (UNSUPPORTED_PARAMS.containsKey(key)) {
                 problems.add("The parameter '" + key + "' is not supported: " + UNSUPPORTED_PARAMS.get(key));
             } else if (!IGNORED_PARAMS.contains(key)) {

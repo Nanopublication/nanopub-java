@@ -391,7 +391,7 @@ class FillTemplateTest {
         // A nanopublication that is no template:
         errors.reset();
         assertEquals(1, paramsOf(QUERY_URI).run());
-        assertTrue(errors.toString().contains("cannot be used as a template"), errors.toString());
+        assertTrue(errors.toString().startsWith("NO PARAMETERS: The template <" + QUERY_URI + "> cannot be used: "), errors.toString());
     }
 
     @Test

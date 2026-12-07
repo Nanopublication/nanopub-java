@@ -12,6 +12,7 @@ import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubProfile;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.services.GovernedVersions;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,9 +23,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Command-line tool that makes nanopublications from templates and values, with a
@@ -79,6 +82,7 @@ public class FillTemplate extends CliRunner {
     private PrintStream err = System.err;
     private OutputStream out;
     private NanopubResolver networkResolver = NanopubResolver.DEFAULT;
+    private GovernedVersions.Lookups versionLookups;
 
     /**
      * Creates the tool without requests, for {@link #main(String[])}.
@@ -130,6 +134,18 @@ public class FillTemplate extends CliRunner {
      */
     public void setResolver(NanopubResolver resolver) {
         this.networkResolver = resolver;
+    }
+
+    /**
+     * Sets how the latest version of a template is looked up, for a template that is named
+     * by its version-independent IRI; by the query services of the nanopublication network
+     * if not set.
+     *
+     * @param versionLookups answers the lookups of
+     *                       {@link GovernedVersions#resolve(Nanopub, GovernedVersions.Lookups)}
+     */
+    public void setVersionLookups(GovernedVersions.Lookups versionLookups) {
+        this.versionLookups = versionLookups;
     }
 
     /**
@@ -220,13 +236,16 @@ public class FillTemplate extends CliRunner {
             return 1;
         }
         if (requestOf != null) return printRequestOf(resolver);
-        if (paramsOf != null) return printParamsOf(resolver);
+        // The queries for the latest version of a template go to the query services, whatever
+        // the registries are; the nanopublications along the way are retrieved as all others.
+        TemplateFiller filler = new TemplateFiller(resolver, versionLookups != null ? versionLookups : GovernedVersions.lookups(resolver::getNanopub));
+        if (paramsOf != null) return printParamsOf(resolver, filler);
         if (requests.isEmpty()) {
             err.println("No request given: a link, a query string, a JSON object, or a file with one of these");
             return 1;
         }
-        TemplateFiller filler = new TemplateFiller(resolver);
         List<Nanopub> nanopubs = new ArrayList<>();
+        Set<String> reported = new HashSet<>();
         int failed = 0;
         for (String given : requests) {
             File file = new File(given);
@@ -241,6 +260,9 @@ public class FillTemplate extends CliRunner {
                     request.setCreator(getProfileCreator());
                 }
                 nanopubs.add(filler.fill(request));
+                reportLatestVersion(filler, request.getTemplate(), request.usesLatestTemplateVersion(), reported);
+                reportLatestVersion(filler, request.getProvenanceTemplate(), false, reported);
+                for (String pubinfoTemplate : request.getPubinfoTemplates()) reportLatestVersion(filler, pubinfoTemplate, false, reported);
             } catch (TemplateFillException ex) {
                 failed++;
                 err.println("CANNOT FILL: " + (file.isFile() ? given : "request " + (requests.indexOf(given) + 1)));
@@ -294,6 +316,14 @@ public class FillTemplate extends CliRunner {
         if (outputFile != null) target.close();
     }
 
+    // Says which version a template was used at, if the request did not say it: the template
+    // was named by its version-independent IRI, or the latest version was asked for.
+    private void reportLatestVersion(TemplateFiller filler, String given, boolean latest, Set<String> reported) throws TemplateFillException {
+        if (given == null || (!latest && filler.namesVersion(given))) return;
+        if (!reported.add(given)) return;
+        err.println("Template <" + given + ">: its latest version is used, <" + filler.getTemplate(given, latest).getId() + ">");
+    }
+
     // ---------- the parameters of a template ----------
 
     private static final int MAX_LISTED_VALUES = 50;
@@ -301,11 +331,15 @@ public class FillTemplate extends CliRunner {
     // Writes what a request can give for a template: the parameters of the template itself,
     // and those of the templates that are used along with it. The description is for a person
     // to read; the request that follows it is to be filled in and given back to this tool.
-    private int printParamsOf(NanopubResolver resolver) throws IOException {
+    private int printParamsOf(NanopubResolver resolver, TemplateFiller filler) throws IOException {
         boolean fromFile = new File(paramsOf).isFile();
         Template template;
+        // A template that is named by its version-independent IRI is described at its latest
+        // version, which is the one a request for it is filled with.
+        boolean latestVersion = false;
         try {
-            template = fromFile ? new Template(readNanopubFile(paramsOf), resolver) : new Template(paramsOf, resolver);
+            template = fromFile ? new Template(readNanopubFile(paramsOf), resolver) : filler.getTemplate(paramsOf, false);
+            latestVersion = !fromFile && !filler.namesVersion(paramsOf);
         } catch (TemplateFillException ex) {
             err.println("NO PARAMETERS: " + ex.getMessage());
             return 1;
@@ -325,6 +359,10 @@ public class FillTemplate extends CliRunner {
             text.println(template.getDescription().replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim());
         }
         if (fromFile) text.println("The template is read from a file: give that file with -t when filling a request for it.");
+        if (latestVersion) {
+            text.println("This is the latest version of <" + paramsOf + ">. A request that names that IRI is filled with the version");
+            text.println("that is the latest one then; one that names the version above is filled with that version.");
+        }
         text.println();
         if (template.isProvenanceTemplate() || template.isPubinfoTemplate()) {
             // Such a template is used along with an assertion template, which the request is for.
@@ -335,14 +373,14 @@ public class FillTemplate extends CliRunner {
             printParams(text, TemplateParams.of(template), provenance ? "prparam_" : "piparam1_", null);
             return 0;
         }
-        skeleton.put("template", template.getId());
+        skeleton.put("template", latestVersion ? paramsOf : template.getId());
         text.println("Parameters of the assertion:");
         text.println();
         printParams(text, TemplateParams.of(template), "param_", skeleton);
 
         IRI defaultProvenance = template.getDefaultProvenance();
         String provenanceId = defaultProvenance != null ? defaultProvenance.stringValue() : TemplateFiller.DEFAULT_PROVENANCE_TEMPLATE;
-        Template provenanceTemplate = getOtherTemplate(provenanceId, resolver, text);
+        Template provenanceTemplate = getOtherTemplate(provenanceId, filler, text);
         if (provenanceTemplate != null) {
             text.println();
             text.println("Parameters of the provenance, for the template that is used unless 'prtemplate' names another:");
@@ -364,7 +402,7 @@ public class FillTemplate extends CliRunner {
         text.println("for one of them, name the template as shown:");
         int number = 0;
         for (String pubinfoId : pubinfoIds) {
-            Template pubinfoTemplate = getOtherTemplate(pubinfoId, resolver, text);
+            Template pubinfoTemplate = getOtherTemplate(pubinfoId, filler, text);
             if (pubinfoTemplate == null) continue;
             number++;
             text.println();
@@ -395,10 +433,10 @@ public class FillTemplate extends CliRunner {
 
     // A template that is used along with the one that is described. That it cannot be had is
     // said, but does not keep the rest from being described.
-    private static Template getOtherTemplate(String id, NanopubResolver resolver, PrintStream text) {
+    private static Template getOtherTemplate(String id, TemplateFiller filler, PrintStream text) {
         try {
-            return new Template(id, resolver);
-        } catch (MalformedTemplateException | RuntimeException ex) {
+            return filler.getTemplate(id, false);
+        } catch (TemplateFillException ex) {
             text.println();
             text.println("The template <" + id + "> is used too, but cannot be read: " + ex.getMessage());
             return null;

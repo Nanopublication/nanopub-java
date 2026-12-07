@@ -433,7 +433,8 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 
 | Parameter | Meaning |
 | --- | --- |
-| `template` | The template of the assertion. |
+| `template` | The template of the assertion: one of its versions, or its version-independent IRI, for its latest version. See [below](#which-version-of-a-template-is-used). |
+| `template-version` | `latest` to use the latest version of the assertion template in place of the version that `template` names. |
 | `param_<name>` | The value of the placeholder of that name. A placeholder that has a value of its own in each repetition of a statement takes `param_<name>` for the first, `param_<name>__1` for the second, and so on. An empty value keeps the default value of the template from being taken. |
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
 | `param_<name>__label` | The label of the value, where the value is an IRI: what the IRI is called where it comes from, such as the title of a work. See below. |
@@ -512,7 +513,7 @@ label, if the template or the request gives one, and otherwise with the last par
 
 Where the placeholder is one whose value a form looks up at a source the template names (a guided
 choice), the publication info also states the label with `nt:hasLabelFromApi`, as the form does
-with the label it found there. The command itself looks nothing up. A request printed with
+with the label it found there. The command itself looks no labels up. A request printed with
 `--request-of` has the labels that the nanopublication states in this way.
 
 Unlike the form, the command reads no values from the nanopublication named by `supersede`,
@@ -549,8 +550,55 @@ CANNOT FILL: request.json
 - No placeholder of the assertion template answers to 'param_titel'; its placeholders are: description, endpoint, license, query, sparql, title
 ```
 
-The templates are retrieved from the nanopublication network, at exactly the versions named. To
-use a template that is not published yet, give its file with `-t`.
+### Which version of a template is used
+
+A template is named by one of its versions, or by its version-independent IRI:
+
+- **A version** is named by the IRI of its template node (`https://w3id.org/np/RA.../template`),
+  or by the URI of its nanopublication. The template is used at exactly that version, also if
+  there is a later one.
+- **The version-independent IRI** is what the versions of a template say they are versions of
+  (`dct:isVersionOf` on the template node). The template is used at its latest version. That is
+  the version the publishing form of Nanodash moves to: the latest one by a member of the space
+  that governs the template (`gen:governedBy`), or else the last one in the chain of versions
+  that supersede each other.
+
+This holds for `template`, `prtemplate` and `pitemplate1`, `pitemplate2` and so on. For the
+assertion template, `"template-version": "latest"` gives the latest version also where `template`
+names a version.
+
+The nanopublication names the versions it was made from (`nt:wasCreatedFromTemplate`,
+`nt:wasCreatedFromProvenanceTemplate`, `nt:wasCreatedFromPubinfoTemplate`). Where the command
+looked up the latest version, it also prints to standard error which one it used:
+
+```
+Template <https://w3id.org/np/RApQ.../templateKind>: its latest version is used, <https://w3id.org/np/RAuU.../template>
+```
+
+`np fill --params-of` describes the latest version in the same way if it is given a
+version-independent IRI, and keeps that IRI in the request to fill in.
+
+The latest version is looked up at the query services of the network, starting from the version
+in the nanopublication that the IRI is in. This has three consequences:
+
+- A version-independent IRI has to have the artifact code of the nanopublication of one of the
+  versions, as in `https://w3id.org/np/RA.../templateKind`. One without an artifact code is
+  refused: name a version instead, with `template-version` if it is the assertion template.
+- If the lookup fails, because the query services cannot be reached or a version along the way
+  cannot be retrieved, nothing is made. No other version is used in its place.
+- A version that the query services know nothing later for is the latest one. This is also so
+  for a template that they do not know at all, such as one given with `-t`.
+
+An IRI that is neither a version nor the version-independent IRI of the template in its
+nanopublication is refused.
+
+The environment variable `NANOPUB_QUERY_INSTANCES` sets the query services that are asked: a
+list of URLs separated by spaces.
+
+### Where the nanopublications come from
+
+The templates are retrieved from the nanopublication network. To use a template that is not
+published yet, give its file with `-t`.
 
 The nanopublication named by `supersede`, `override` or `derive` is retrieved too, so by its URI
 it is only found if it is published on the registries that are asked. For one that is signed but
