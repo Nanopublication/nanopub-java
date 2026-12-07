@@ -83,6 +83,16 @@ Usage: np check [options] input-nanopubs
 This works for the subcommands of `op` too, as in `np op filter --help`. The usage text goes to
 standard output, and the exit status is 0.
 
+## Log Output
+
+A command writes its results to standard output, and its warnings and errors to standard error.
+Log lines about what it is doing, such as the number of registries it uses, are not shown. To see
+them, set the environment variable `NANOPUB_LOG_LEVEL` to `info` or `debug`:
+
+```NANOPUB_LOG_LEVEL=info np get RA...```
+
+The other levels are `trace`, `warn` (the default), `error` and `off`.
+
 ## Keys and Profile
 
 Some commands use the keys in `~/.nanopub/`. To generate the key pair use:

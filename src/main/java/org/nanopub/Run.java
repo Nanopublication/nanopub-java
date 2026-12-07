@@ -38,8 +38,34 @@ public class Run {
     public static void main(String[] args) throws IOException, RDF4JException {
         // TODO is this really what we want here, INFO seems better
         System.setProperty("slf4j.internal.verbosity", "WARN");
+        configureLogging();
         NanopubImpl.ensureLoaded();
         run(args);
+    }
+
+    /**
+     * The environment variable that sets the log level of the command line, such as
+     * {@code info} or {@code debug}.
+     */
+    public static final String LOG_LEVEL_ENV = "NANOPUB_LOG_LEVEL";
+
+    // The system property by which SLF4J's simple logger takes the level of this library.
+    static final String LOG_LEVEL_PROPERTY = "org.slf4j.simpleLogger.log.org.nanopub";
+
+    // On the command line, only warnings and errors are logged unless more is asked for: a log
+    // line about what is going on reads like a problem there, and breaks scripts that take
+    // output on standard error as one. Has to run before the first logger is made.
+    private static void configureLogging() {
+        if (System.getProperty(LOG_LEVEL_PROPERTY) != null) return;
+        System.setProperty(LOG_LEVEL_PROPERTY, getLogLevel(System.getenv(LOG_LEVEL_ENV)));
+    }
+
+    // The log level for what the environment variable gives: that level, or "warn" if it gives
+    // none or one that is not known.
+    static String getLogLevel(String given) {
+        if (given == null) return "warn";
+        String level = given.trim().toLowerCase(Locale.ROOT);
+        return Set.of("trace", "debug", "info", "warn", "error", "off").contains(level) ? level : "warn";
     }
 
     private static List<Class<?>> runnableClasses = new ArrayList<>();

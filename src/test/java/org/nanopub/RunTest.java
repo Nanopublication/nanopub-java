@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
@@ -52,9 +53,36 @@ class RunTest {
 
     @Test
     void mainDispatchesToTheNamedCommand() {
-        String printed = captureStandardOutput(() -> assertDoesNotThrow(() -> Run.main(new String[]{"now"})));
+        // main sets the log level of the command line for the whole JVM unless one is set, which
+        // would reach into the tests that run after this one.
+        String original = System.getProperty(Run.LOG_LEVEL_PROPERTY);
+        System.setProperty(Run.LOG_LEVEL_PROPERTY, "debug");
+        try {
+            String printed = captureStandardOutput(() -> assertDoesNotThrow(() -> Run.main(new String[]{"now"})));
 
-        assertDoesNotThrow(() -> DatatypeConverter.parseDateTime(printed.trim()));
+            assertDoesNotThrow(() -> DatatypeConverter.parseDateTime(printed.trim()));
+            assertEquals("debug", System.getProperty(Run.LOG_LEVEL_PROPERTY));
+        } finally {
+            if (original == null) {
+                System.clearProperty(Run.LOG_LEVEL_PROPERTY);
+            } else {
+                System.setProperty(Run.LOG_LEVEL_PROPERTY, original);
+            }
+        }
+    }
+
+    @Test
+    void commandLineLogsWarningsUnlessAskedForMore() {
+        assertEquals("warn", Run.getLogLevel(null));
+        assertEquals("warn", Run.getLogLevel(""));
+        assertEquals("warn", Run.getLogLevel("loud"));
+    }
+
+    @Test
+    void logLevelIsTakenFromTheEnvironmentVariable() {
+        assertEquals("info", Run.getLogLevel("info"));
+        assertEquals("debug", Run.getLogLevel(" DEBUG "));
+        assertEquals("off", Run.getLogLevel("off"));
     }
 
 }
