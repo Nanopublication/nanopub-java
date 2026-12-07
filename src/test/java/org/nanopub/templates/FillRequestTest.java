@@ -106,14 +106,24 @@ class FillRequestTest {
     }
 
     @Test
+    void latestVersionOfTheTemplateCanBeAskedFor() throws Exception {
+        assertFalse(FillRequest.fromParams(params("template", T)).usesLatestTemplateVersion());
+        assertFalse(FillRequest.fromParams(params("template", T, "template-version", "exact")).usesLatestTemplateVersion());
+        FillRequest request = FillRequest.fromParams(params("template", T, "template-version", "latest"));
+        assertTrue(request.usesLatestTemplateVersion());
+        assertEquals(List.of("template", "template-version"), List.copyOf(request.toParams().keySet()));
+        assertEquals("latest", request.toParams().get("template-version"));
+        assertTrue(FillRequest.fromParams(request.toParams()).usesLatestTemplateVersion());
+    }
+
+    @Test
     void parametersARequestCannotHonourAreRefused() {
         assertEquals(List.of("No template is given (parameter 'template')"), problems(params("param_name", "Apple")));
-        List<String> problems = problems(params("template", T, "use", OLD, "fill-query", "x", "template-version", "latest", "parm_name", "Apple",
+        List<String> problems = problems(params("template", T, "use", OLD, "fill-query", "x", "parm_name", "Apple",
                 "piparam2_license", "x", "creator", "not an iri"));
         assertEquals(List.of(
                 "The parameter 'use' is not supported: values are not read from an existing nanopublication; give them as parameters",
                 "The parameter 'fill-query' is not supported: values are not read from a query; give them as parameters",
-                "The parameter 'template-version=latest' is not supported: a template is used at exactly the version named",
                 "Unknown parameter 'parm_name'",
                 "The creator is not an IRI: not an iri",
                 "There are values for the publication info template 2 (piparam2_...), but no 'pitemplate2' names that template"), problems);

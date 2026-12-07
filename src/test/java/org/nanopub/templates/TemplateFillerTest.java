@@ -594,7 +594,7 @@ class TemplateFillerTest {
     @Test
     void templateThatCannotBeUsedIsReported() throws Exception {
         register(thingTemplate());
-        assertProblem(problems(request("https://w3id.org/np/RANoSuchTemplateNoSuchTemplateNoSuchTemplat0")), "cannot be used");
+        assertProblem(problems(request("https://w3id.org/np/RANoSuchTemplateNoSuchTemplateNoSuchTemplate0")), "cannot be used: nanopublication could not be retrieved");
         assertProblem(problems(request(TemplateFiller.LICENSE_PUBINFO_TEMPLATE)), "is a template for the publication info, not for the assertion");
         assertProblem(problems(request(TEMPLATE).setProvenanceTemplate(TEMPLATE)), "is a template for the assertion, not for the provenance");
     }
