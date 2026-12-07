@@ -5,6 +5,151 @@ Java Command Line Interface
 
 This is the documentation of the java cli of nanopub.java.
 
+## A First Nanopublication
+
+This is one path from nothing to a published nanopublication that you find again. No RDF has to be
+written for it: a template says what the nanopublication looks like, and you give the values in
+JSON. The path uses the test instances of the network, which are there for trying things out. It
+assumes that `np` is installed, as the [setup instructions](../getting-started/setup.md) describe.
+
+**1. A key.** A nanopublication is signed with a key. Make one, unless `~/.nanopub/` has one
+already (the command does not overwrite a key):
+
+```
+np mkkeys
+```
+
+This writes `~/.nanopub/id_rsa` and `~/.nanopub/id_rsa.pub`. Then say who signs with it, in the
+file `~/.nanopub/profile.yaml`, with your own ORCID iD:
+
+```yaml
+orcid_id: https://orcid.org/0000-0002-1825-0097
+```
+
+**2. The values.** The template used here is "Commenting on something". `--params-of` lists the
+parameters a template has:
+
+```
+np fill --params-of http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA
+```
+
+```
+Template: Commenting on something
+<http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA>
+
+Parameters of the assertion:
+
+  param_thing  (required)
+      The URL/URI of the thing you want to comment on
+      Value: an IRI, or a name for a resource that gets its IRI within the nanopublication
+  param_comment  (required)
+      your comment
+      Value: a text, which can be long
+...
+```
+
+Write the template, a value for each of the two parameters, and yourself as the creator into a
+file `comment.json`:
+
+```json
+{
+  "template": "http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA",
+  "param_thing": "https://example.org/my-first-thing",
+  "param_comment": "This is my first comment.",
+  "creator": "https://orcid.org/0000-0002-1825-0097"
+}
+```
+
+**3. Fill, sign and publish.**
+
+```
+np fill -o comment.trig comment.json
+np sign comment.trig
+np publish -u https://test.registry.knowledgepixels.com/ signed.comment.trig
+```
+
+`fill` writes the nanopublication, `sign` writes the signed one to `signed.comment.trig`, and
+`publish` answers with `1 nanopub published at https://test.registry.knowledgepixels.com/`. The
+signed nanopublication has its final URI, which ends in a code that is calculated from its content.
+It is in the first line of the file:
+
+```
+@prefix this: <https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM> .
+```
+
+`sign` and `publish` warn that the network does not know your key. On the test registry this
+changes nothing; [below](#on-the-live-network) is what it means on the live network.
+
+**4. Get it back.** Fetch the nanopublication from the registry by the code of its URI, and check
+it:
+
+```
+np get -u https://test.registry.knowledgepixels.com/ -o fetched.trig RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM
+np check fetched.trig
+```
+
+```
+Summary: 1 trusty with signature;
+```
+
+**5. Find it.** A query service loads what the registries have, and answers queries that are
+themselves published as nanopublications. This one lists the latest nanopublications of a user,
+here asked of the test query service, which has yours some seconds after it is published:
+
+```
+NANOPUB_QUERY_INSTANCES=https://test.query.knowledgepixels.com/ \
+  np query RA3MHN9nl1Erz9W-1HpyNp2CSJBQ2uS5vlSDLARla45w4/get-latest-nanopubs-by-user \
+  -p user=https://orcid.org/0000-0002-1825-0097
+```
+
+```
+"np","label","date"
+"https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM","Comment on: my-first-thing","2026-12-07T15:46:44.191+01:00"
+```
+
+**6. A new version.** A published nanopublication cannot be changed, but a new version can take
+its place. Have the request of the first version written to a file:
+
+```
+np fill --request-of signed.comment.trig -o next.json
+```
+
+In `next.json`, change the value of `param_comment`, and add the nanopublication that the new one
+supersedes, as its file or its URI:
+
+```json
+  "supersede": "signed.comment.trig",
+```
+
+Then fill, sign and publish as before:
+
+```
+np fill -o comment2.trig next.json
+np sign comment2.trig
+np publish -u https://test.registry.knowledgepixels.com/ signed.comment2.trig
+```
+
+The new nanopublication links to the first one with `npx:supersedes`, and the query of step 5 now
+lists it in place of the first one. The first one is still there: `np get` returns it as before.
+
+### On the live network
+
+Without `-u` and `NANOPUB_QUERY_INSTANCES`, the same commands use the live network. Two things
+differ there:
+
+- **Nothing can be deleted.** The registries copy from each other and keep what they have. A new
+  version or a retraction is a further nanopublication that marks an earlier one as outdated; it
+  does not take it away. So try on the test registry first, and publish nothing that should not
+  stay public.
+- **The key has to be introduced and approved.** A nanopublication counts as yours only once an
+  introduction declares your key for your ORCID iD, and somebody the network already trusts has
+  approved it. Until then it is published and valid, but shows as coming from an unapproved agent.
+  See [Checking the key against the network](#checking-the-key-against-the-network); with
+  `--strict`, `sign` and `publish` refuse a key the network does not know.
+
+The other sections describe the commands used here in full, in particular
+[Filling a Template](#filling-a-template).
+
 ## Available Commands
 
 You can get the list of commands by typing:
