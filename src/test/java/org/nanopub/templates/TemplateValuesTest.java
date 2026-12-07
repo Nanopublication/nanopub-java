@@ -62,6 +62,42 @@ class TemplateValuesTest {
     }
 
     @Test
+    void labelsAreWrittenAndReadAsParameters() {
+        TemplateValues values = new TemplateValues().set("topic", "https://example.org/topics/apples").set("topic__1", "https://example.org/topics/pears")
+                .setLabel("topic", "Apples").setLabel("topic__1", "Pears").setLabel("topic__1", " ");
+
+        Map<String, String> params = values.toParams();
+
+        assertEquals("Apples", params.get("topic__label"));
+        assertFalse(params.containsKey("topic__1__label"));
+        TemplateValues read = TemplateValues.fromParams(params);
+        assertEquals(values, read);
+        assertEquals("Apples", read.getLabel("topic"));
+        assertNull(read.getLabel("topic__1"));
+        assertEquals(Set.of("topic", "topic__1"), read.getNames());
+        assertNotEquals(new TemplateValues().set("topic", "https://example.org/topics/apples").set("topic__1", "https://example.org/topics/pears"), read);
+    }
+
+    @Test
+    void labelWithoutAValueIsKeptAsAName() {
+        TemplateValues values = TemplateValues.fromParams(Map.of("topic__label", "Apples"));
+
+        assertTrue(values.has("topic__label"));
+        assertNull(values.getLabel("topic"));
+    }
+
+    @Test
+    void labelsAreCopiedWithTheirValues() {
+        TemplateValues target = new TemplateValues().set("topic", "https://example.org/topics/pears").setLabel("topic", "Pears")
+                .set("other", "https://example.org/things/tree").setLabel("other", "A tree");
+        new TemplateValues().set("topic", "https://example.org/topics/apples").copyTo(target);
+
+        // The value is replaced, and the label of the one it replaces goes with it.
+        assertNull(target.getLabel("topic"));
+        assertEquals("A tree", target.getLabel("other"));
+    }
+
+    @Test
     void languageTagWithoutAValueIsKeptAsAName() {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("title__lang", "de");

@@ -5,6 +5,151 @@ Java Command Line Interface
 
 This is the documentation of the java cli of nanopub.java.
 
+## A First Nanopublication
+
+This is one path from nothing to a published nanopublication that you find again. No RDF has to be
+written for it: a template says what the nanopublication looks like, and you give the values in
+JSON. The path uses the test instances of the network, which are there for trying things out. It
+assumes that `np` is installed, as the [setup instructions](../getting-started/setup.md) describe.
+
+**1. A key.** A nanopublication is signed with a key. Make one, unless `~/.nanopub/` has one
+already (the command does not overwrite a key):
+
+```
+np mkkeys
+```
+
+This writes `~/.nanopub/id_rsa` and `~/.nanopub/id_rsa.pub`. Then say who signs with it, in the
+file `~/.nanopub/profile.yaml`, with your own ORCID iD:
+
+```yaml
+orcid_id: https://orcid.org/0000-0002-1825-0097
+```
+
+**2. The values.** The template used here is "Commenting on something". `--params-of` lists the
+parameters a template has:
+
+```
+np fill --params-of http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA
+```
+
+```
+Template: Commenting on something
+<http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA>
+
+Parameters of the assertion:
+
+  param_thing  (required)
+      The URL/URI of the thing you want to comment on
+      Value: an IRI, or a name for a resource that gets its IRI within the nanopublication
+  param_comment  (required)
+      your comment
+      Value: a text, which can be long
+...
+```
+
+Write the template, a value for each of the two parameters, and yourself as the creator into a
+file `comment.json`:
+
+```json
+{
+  "template": "http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA",
+  "param_thing": "https://example.org/my-first-thing",
+  "param_comment": "This is my first comment.",
+  "creator": "https://orcid.org/0000-0002-1825-0097"
+}
+```
+
+**3. Fill, sign and publish.**
+
+```
+np fill -o comment.trig comment.json
+np sign comment.trig
+np publish -u https://test.registry.knowledgepixels.com/ signed.comment.trig
+```
+
+`fill` writes the nanopublication, `sign` writes the signed one to `signed.comment.trig`, and
+`publish` answers with `1 nanopub published at https://test.registry.knowledgepixels.com/`. The
+signed nanopublication has its final URI, which ends in a code that is calculated from its content.
+It is in the first line of the file:
+
+```
+@prefix this: <https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM> .
+```
+
+`sign` and `publish` warn that the network does not know your key. On the test registry this
+changes nothing; [below](#on-the-live-network) is what it means on the live network.
+
+**4. Get it back.** Fetch the nanopublication from the registry by the code of its URI, and check
+it:
+
+```
+np get -u https://test.registry.knowledgepixels.com/ -o fetched.trig RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM
+np check fetched.trig
+```
+
+```
+Summary: 1 trusty with signature;
+```
+
+**5. Find it.** A query service loads what the registries have, and answers queries that are
+themselves published as nanopublications. This one lists the latest nanopublications of a user,
+here asked of the test query service, which has yours some seconds after it is published:
+
+```
+NANOPUB_QUERY_INSTANCES=https://test.query.knowledgepixels.com/ \
+  np query RA3MHN9nl1Erz9W-1HpyNp2CSJBQ2uS5vlSDLARla45w4/get-latest-nanopubs-by-user \
+  -p user=https://orcid.org/0000-0002-1825-0097
+```
+
+```
+"np","label","date"
+"https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM","Comment on: my-first-thing","2026-12-07T15:46:44.191+01:00"
+```
+
+**6. A new version.** A published nanopublication cannot be changed, but a new version can take
+its place. Have the request of the first version written to a file:
+
+```
+np fill --request-of signed.comment.trig -o next.json
+```
+
+In `next.json`, change the value of `param_comment`, and add the nanopublication that the new one
+supersedes, as its file or its URI:
+
+```json
+  "supersede": "signed.comment.trig",
+```
+
+Then fill, sign and publish as before:
+
+```
+np fill -o comment2.trig next.json
+np sign comment2.trig
+np publish -u https://test.registry.knowledgepixels.com/ signed.comment2.trig
+```
+
+The new nanopublication links to the first one with `npx:supersedes`, and the query of step 5 now
+lists it in place of the first one. The first one is still there: `np get` returns it as before.
+
+### On the live network
+
+Without `-u` and `NANOPUB_QUERY_INSTANCES`, the same commands use the live network. Two things
+differ there:
+
+- **Nothing can be deleted.** The registries copy from each other and keep what they have. A new
+  version or a retraction is a further nanopublication that marks an earlier one as outdated; it
+  does not take it away. So try on the test registry first, and publish nothing that should not
+  stay public.
+- **The key has to be introduced and approved.** A nanopublication counts as yours only once an
+  introduction declares your key for your ORCID iD, and somebody the network already trusts has
+  approved it. Until then it is published and valid, but shows as coming from an unapproved agent.
+  See [Checking the key against the network](#checking-the-key-against-the-network); with
+  `--strict`, `sign` and `publish` refuse a key the network does not know.
+
+The other sections describe the commands used here in full, in particular
+[Filling a Template](#filling-a-template).
+
 ## Available Commands
 
 You can get the list of commands by typing:
@@ -57,21 +202,41 @@ Some commands are grouped as subcommands of the `op` command. You can list those
 - build / Build
 - tar / Tar
 
-To get more information on the usage of a command just type it in. E.g.
+To get the usage of a command and its options, give it `--help`. E.g.
 
-```np check```
+```np check --help```
 
 will output:
 
 ```
-Usage: <main class> [options] input-nanopubs
+Usage: np check [options] input-nanopubs
+
   Options:
+    --help
+      Show this usage text and exit
+    -n, --network
+      Also check against the network: a new version against the one it
+      supersedes, the template links, and governance by a space
+      Default: false
     -s
       Load nanopubs from given SPARQL endpoint
     -v
       Verbose
       Default: false
 ```
+
+This works for the subcommands of `op` too, as in `np op filter --help`. The usage text goes to
+standard output, and the exit status is 0.
+
+## Log Output
+
+A command writes its results to standard output, and its warnings and errors to standard error.
+Log lines about what it is doing, such as the number of registries it uses, are not shown. To see
+them, set the environment variable `NANOPUB_LOG_LEVEL` to `info` or `debug`:
+
+```NANOPUB_LOG_LEVEL=info np get RA...```
+
+The other levels are `trace`, `warn` (the default), `error` and `off`.
 
 ## Keys and Profile
 
@@ -175,6 +340,8 @@ Whether a nanopublication is what its templates describe is another check: `np c
 ```
 Usage: np check-template [options] input-nanopubs
   Options:
+    --help
+      Show this usage text and exit
     -t
       File with a template nanopub to use instead of retrieving it; can be
       given several times
@@ -213,6 +380,11 @@ check against a template that is not published yet, give its file with `-t`:
 ```
 Usage: np fill [options] requests
   Options:
+    --help
+      Show this usage text and exit
+    --params-of
+      Print the parameters of a template instead of filling one, and a request
+      to fill in: the URI of the template, or a file that holds it
     --profile
       Profile file for the creator IRI if neither -c nor the request gives
       one, defaults to ~/.nanopub/profile.yaml
@@ -225,8 +397,12 @@ Usage: np fill [options] requests
     -o
       Output file; standard output if not given
     -t
-      File with a template nanopub to use instead of retrieving it; can be
-      given several times
+      File with nanopubs to use instead of retrieving them: a template that is
+      not published yet, or the nanopub named by supersede, override or
+      derive; can be given several times
+    -u
+      Registry URL to retrieve templates and other nanopubs from, instead of
+      the default registries; can be given several times
 ```
 
 The command makes a nanopublication from templates and the values of their placeholders, as the
@@ -260,11 +436,12 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 | `template` | The template of the assertion. |
 | `param_<name>` | The value of the placeholder of that name. A placeholder that has a value of its own in each repetition of a statement takes `param_<name>` for the first, `param_<name>__1` for the second, and so on. An empty value keeps the default value of the template from being taken. |
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
+| `param_<name>__label` | The label of the value, where the value is an IRI: what the IRI is called where it comes from, such as the title of a work. See below. |
 | `prtemplate`, `prparam_<name>` | The template of the provenance and the values for it. Without one, the default provenance template of the assertion template is used, or else "Attributed to myself/others". |
 | `pitemplate1`, `piparam1_<name>` | A template of the publication info and the values for it; further ones with 2, 3 and so on. The templates for the creator and the license (CC BY 4.0 unless a value is given) are used in any case, as are those the assertion template requires. |
-| `supersede` | The nanopublication the new one is a new version of. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |
-| `override` | The nanopublication the new one is another definition of. It is linked with `prov:wasDerivedFrom`, and the resources it introduces and its root definition are kept. |
-| `derive` | The nanopublication the new one is derived from. It is linked with `prov:wasDerivedFrom`; nothing is kept. |
+| `supersede` | The nanopublication the new one is a new version of: its URI, or a file that holds it. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |
+| `override` | The nanopublication the new one is another definition of, given in the same way. It is linked with `prov:wasDerivedFrom`, and the resources it introduces and its root definition are kept. |
+| `derive` | The nanopublication the new one is derived from, given in the same way. It is linked with `prov:wasDerivedFrom`; nothing is kept. |
 | `target-namespace` | The namespace the nanopublication gets its URI in, instead of `https://w3id.org/np/`. |
 | `creator`, `creator-name` | The creator, whom a form takes from the person logged in. Without one, the `orcid_id` of the profile is taken. |
 | `space`, `namespace` | What `~~SPACE~~` and `~~NAMESPACE~~` stand for in the prefixes of a template, which a form takes from the page it is opened on. |
@@ -272,6 +449,71 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 The value of a placeholder is written as it would be typed into the form: an IRI in full, a name
 that is minted within the nanopublication or put after the prefix of the placeholder, or the text
 of a literal.
+
+To see which parameters a template takes, have them printed:
+
+```
+np fill --params-of https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k
+```
+
+```
+Template: Defining a grlc query
+<https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k>
+
+Parameters of the assertion:
+
+  param_query  (required)
+      short ID for query, used as URI suffix
+      Value: a name for a resource, which gets its IRI within the nanopublication
+  param_title  (required)
+      title of the query
+      Value: a text
+  ...
+  param_endpoint  (optional; default: https://w3id.org/np/l/nanopub-query-1.1/repo/full)
+      endpoint URL
+      Value: an IRI
+  ...
+```
+
+For each placeholder that takes a value, this gives the name of the parameter, whether a value
+has to be given, the default value, the label of the placeholder, and what the text of a value
+stands for. A parameter is required if its placeholder stands in a statement that is not optional
+and has no default value. A parameter of a statement that can be repeated takes further values as
+`param_<name>__1`, `param_<name>__2` and so on. For a placeholder whose value is chosen from a
+list, the values are listed with their labels. The parameters of the templates that are used
+along with the template follow: those of its provenance template, and those of the publication
+info templates that every nanopublication gets.
+
+At the end comes a request to fill in: a JSON object with the template and its parameters, each
+with its default value or else an empty text. With `-o`, the request is written to that file
+instead:
+
+```
+np fill --params-of https://w3id.org/np/RA... -o request.json
+# give the values in request.json
+np fill -o my-nanopub.trig request.json
+```
+
+A parameter that is left empty has no value. The template can also be given as a file, for
+one that is not published yet; a template for the provenance or the publication info is described
+without a request to fill in.
+
+The label of a nanopublication is made from the label pattern of its template, such as
+`${argument} opposes ${claim}`. The value of a placeholder that is an IRI stands there with its
+label, if the template or the request gives one, and otherwise with the last part of the IRI.
+`param_<name>__label` gives the label for the value of `param_<name>`:
+
+```json
+{
+  "param_claim": "https://w3id.org/np/RA.../claim",
+  "param_claim__label": "Cats are mammals"
+}
+```
+
+Where the placeholder is one whose value a form looks up at a source the template names (a guided
+choice), the publication info also states the label with `nt:hasLabelFromApi`, as the form does
+with the label it found there. The command itself looks nothing up. A request printed with
+`--request-of` has the labels that the nanopublication states in this way.
 
 Unlike the form, the command reads no values from the nanopublication named by `supersede`,
 `override` or `derive`: all values have to be given. Parameters that would have the form read
@@ -309,6 +551,28 @@ CANNOT FILL: request.json
 
 The templates are retrieved from the nanopublication network, at exactly the versions named. To
 use a template that is not published yet, give its file with `-t`.
+
+The nanopublication named by `supersede`, `override` or `derive` is retrieved too, so by its URI
+it is only found if it is published on the registries that are asked. For one that is signed but
+not published yet, give the signed file: as the value of the parameter, or with `-t` and the URI
+as the value. A file name is taken from the directory the command is run in.
+
+```
+# in request.json:  "supersede": "first-version.signed.trig"
+np fill -o new-version.trig request.json
+```
+
+For a nanopublication that is on other registries than the default ones, such as a test registry,
+name the registries with `-u`. They are asked in place of the default ones, also for the
+templates, so name a registry that has the templates as well:
+
+```
+np fill -u https://test.registry.knowledgepixels.com/ -u https://registry.knowledgepixels.com/ request.json
+```
+
+`np get` takes `-u` in the same way, and `np publish` takes it for the registry to publish to. The
+environment variable `NANOPUB_REGISTRY_INSTANCES` sets the registries for all commands: a list of
+URLs separated by spaces, which replaces the default registries.
 
 ## Shacl Validation
 

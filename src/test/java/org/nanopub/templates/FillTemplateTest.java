@@ -5,12 +5,15 @@ import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubImpl;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.server.GetNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.NPX;
+import org.nanopub.vocabulary.NTEMPLATE;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -19,8 +22,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.nanopub.templates.TemplateComplianceCheckerTest.RESOURCES;
 import static org.nanopub.templates.TemplateComplianceCheckerTest.resourceFile;
 
@@ -172,6 +182,32 @@ class FillTemplateTest {
     }
 
     @Test
+    void printedRequestKeepsTheLabelsOfValuesChosenFromAList() throws Exception {
+        Nanopub view = new NanopubImpl(resourceFile(TemplateComplianceCheckerTest.VIEW));
+        List<Statement> labels = view.getPubinfo().stream().filter(st -> st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)).toList();
+        assertEquals(2, labels.size());
+
+        assertEquals(0, requestOf(resourceFile(TemplateComplianceCheckerTest.VIEW).getPath()).run(), errors.toString());
+
+        // Each label is given along with the value it is the label of:
+        String json = output.toString();
+        Map<String, String> params = FillRequest.fromJson(json).toParams();
+        for (Statement label : labels) {
+            String name = params.entrySet().stream().filter(e -> e.getValue().equals(label.getSubject().stringValue())).map(Map.Entry::getKey).findFirst().orElseThrow();
+            assertEquals(label.getObject().stringValue(), params.get(name + TemplateValues.LABEL_SUFFIX), name);
+        }
+        // So a new version made from the request states them again:
+        Path file = tempDir.resolve("request.json");
+        Files.writeString(file, json.replaceFirst("\\{", "{\n  \"supersede\": \"https://w3id.org/np/" + TemplateComplianceCheckerTest.VIEW + "\","));
+        output.reset();
+        assertEquals(0, command(RESOURCES, List.of(file.toString()), List.of()).run(), errors.toString());
+
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertEquals(Set.copyOf(labels.stream().map(st -> st.getSubject() + " " + st.getObject()).toList()),
+                np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)).map(st -> st.getSubject() + " " + st.getObject()).collect(Collectors.toSet()));
+    }
+
+    @Test
     void requestOfANewVersionDoesNotCarryTheLinkToTheOldOne() throws Exception {
         // A second version, as it would be published:
         FillRequest second = FillRequest.of(new TemplateComplianceChecker(RESOURCES).check(new NanopubImpl(resourceFile(TemplateComplianceCheckerTest.QUERY))));
@@ -246,6 +282,225 @@ class FillTemplateTest {
         errors.reset();
         assertEquals(1, command(RESOURCES, List.of(), List.of()).run());
         assertTrue(errors.toString().startsWith("No request given"), errors.toString());
+    }
+
+    private FillTemplate paramsOf(String template) {
+        FillTemplate command = command(RESOURCES, List.of(), List.of());
+        command.setParamsOf(template);
+        return command;
+    }
+
+    @Test
+    void parametersOfATemplateArePrintedWithARequestToFillIn() throws Exception {
+        assertEquals(0, paramsOf("https://w3id.org/np/" + QUERY_TEMPLATE).run(), errors.toString());
+
+        String printed = output.toString();
+        assertTrue(printed.startsWith("Template: Defining a grlc query"), printed);
+        assertTrue(printed.contains("  param_title  (required)\n      title of the query\n      Value: a text\n"), printed);
+        assertTrue(printed.contains("  param_endpoint  (optional; default: https://w3id.org/np/l/nanopub-query-1.1/repo/full)"), printed);
+        // The templates used along with it:
+        assertTrue(printed.contains("  prparam_agent  (optional; default: the creator; further values as prparam_agent__1, prparam_agent__2, ...)"), printed);
+        assertTrue(printed.contains("\"pitemplate2\": \"" + TemplateFiller.LICENSE_PUBINFO_TEMPLATE + "\""), printed);
+        assertTrue(printed.contains("  piparam2_license  (optional; default: https://creativecommons.org/licenses/by/4.0/)"), printed);
+        assertTrue(printed.contains("        https://creativecommons.org/publicdomain/zero/1.0/  (CC0 1.0 Universal (CC0 1.0) Public Domain Dedication)"), printed);
+        // The request has the parameters of the assertion, and names no other template, as none has to be given a value:
+        FillRequest request = FillRequest.fromJson(printed.substring(printed.indexOf("Request to fill in:") + "Request to fill in:".length()));
+        assertEquals("https://w3id.org/np/" + QUERY_TEMPLATE, request.getTemplate());
+        assertEquals(List.of("query", "title", "description", "endpoint", "license", "sparql"), List.copyOf(request.getValues().getNames()));
+        assertEquals("", request.getValues().get("title").text());
+        assertEquals("http://www.apache.org/licenses/LICENSE-2.0", request.getValues().get("license").text());
+        assertNull(request.getProvenanceTemplate());
+        assertTrue(request.getPubinfoTemplates().isEmpty());
+        assertEquals("", errors.toString());
+    }
+
+    @Test
+    void requestToFillInIsWrittenToTheOutputFile() throws Exception {
+        Path file = tempDir.resolve("request.json");
+        FillTemplate command = paramsOf(QUERY_TEMPLATE);
+        command.setOutputFile(file.toFile());
+
+        assertEquals(0, command.run(), errors.toString());
+
+        assertFalse(output.toString().contains("\"template\""), output.toString());
+        assertTrue(output.toString().contains("The request to fill in is written to " + file), output.toString());
+        // Filled in, it gives a nanopublication:
+        String filledIn = Files.readString(file).replace("\"param_query\": \"\"", "\"param_query\": \"get-things\"")
+                .replace("\"param_title\": \"\"", "\"param_title\": \"Get things\"")
+                .replace("\"param_description\": \"\"", "\"param_description\": \"Returns three things.\"")
+                .replace("\"param_sparql\": \"\"", "\"param_sparql\": \"select * where { ?s ?p ?o } limit 3\"")
+                .replace("\"creator\": \"\"", "\"creator\": \"" + ME + "\"");
+        Path filledInFile = tempDir.resolve("filled-in.json");
+        Files.writeString(filledInFile, filledIn);
+        output.reset();
+
+        assertEquals(0, command(RESOURCES, List.of(filledInFile.toString()), List.of()).run(), errors.toString());
+
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertEquals(ME, creatorOf(np));
+        assertTrue(new TemplateComplianceChecker(RESOURCES).check(np).isCompliant());
+    }
+
+    @Test
+    void requestToFillInLacksOnlyWhatHasToBeGiven() throws Exception {
+        Path file = tempDir.resolve("request.json");
+        FillTemplate command = paramsOf(QUERY_TEMPLATE);
+        command.setOutputFile(file.toFile());
+        assertEquals(0, command.run(), errors.toString());
+
+        assertEquals(1, command(RESOURCES, List.of(file.toString()), List.of()).run());
+
+        String problems = errors.toString();
+        for (String required : List.of("param_query", "param_title", "param_description", "param_sparql")) {
+            assertTrue(problems.contains("lacks a value for '" + required + "'") || problems.contains("and a value for '" + required + "'"), problems);
+        }
+        assertFalse(problems.contains("No placeholder"), problems);
+        assertFalse(problems.contains("Unknown parameter"), problems);
+    }
+
+    @Test
+    void parametersOfATemplateForAnotherGraphArePrintedWithoutARequest() throws Exception {
+        assertEquals(0, paramsOf(TemplateFiller.DEFAULT_PROVENANCE_TEMPLATE).run(), errors.toString());
+
+        String printed = output.toString();
+        assertTrue(printed.contains("This is a template for the provenance. A request names it as 'prtemplate'"), printed);
+        assertTrue(printed.contains("  prparam_agent  (optional; default: the creator;"), printed);
+        assertFalse(printed.contains("Request to fill in"), printed);
+
+        output.reset();
+        assertEquals(0, paramsOf(TemplateFiller.LICENSE_PUBINFO_TEMPLATE).run(), errors.toString());
+
+        assertTrue(output.toString().contains("This is a template for the publication info. A request names it as 'pitemplate1'"), output.toString());
+        assertTrue(output.toString().contains("  piparam1_license  (optional;"), output.toString());
+    }
+
+    @Test
+    void parametersOfATemplateInAFileArePrinted() throws Exception {
+        assertEquals(0, paramsOf(resourceFile(QUERY_TEMPLATE).getPath()).run(), errors.toString());
+
+        assertTrue(output.toString().contains("  param_title  (required)"), output.toString());
+        assertTrue(output.toString().contains("give that file with -t"), output.toString());
+    }
+
+    @Test
+    void templateToPrintTheParametersOfHasToBeThere() throws Exception {
+        assertEquals(1, paramsOf("https://w3id.org/np/RA0000000000000000000000000000000000000000000").run());
+        assertTrue(errors.toString().startsWith("NO PARAMETERS: "), errors.toString());
+        assertEquals("", output.toString());
+
+        // A nanopublication that is no template:
+        errors.reset();
+        assertEquals(1, paramsOf(QUERY_URI).run());
+        assertTrue(errors.toString().contains("cannot be used as a template"), errors.toString());
+    }
+
+    @Test
+    void eitherRequestsOrParametersToPrint() throws Exception {
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", "")), List.of());
+        command.setParamsOf(QUERY_TEMPLATE);
+        assertEquals(1, command.run());
+        assertTrue(errors.toString().contains("Give either requests to fill or --params-of, not both"), errors.toString());
+
+        errors.reset();
+        command = paramsOf(QUERY_TEMPLATE);
+        command.setRequestOf(QUERY_URI);
+        assertEquals(1, command.run());
+        assertTrue(errors.toString().contains("Give either --request-of or --params-of, not both"), errors.toString());
+    }
+
+    // The query nanopublication of the resources, as a file of its own.
+    private String queryFile() throws Exception {
+        return resourceFile(TemplateComplianceCheckerTest.QUERY).getPath();
+    }
+
+    // A resolver that has the templates, but not the query nanopublication.
+    private static final NanopubResolver TEMPLATES_ONLY = id -> id.contains(TemplateComplianceCheckerTest.QUERY) ? null : RESOURCES.getNanopub(id);
+
+    private static List<String> supersededBy(Nanopub np) {
+        return np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NPX.SUPERSEDES)).map(st -> st.getObject().stringValue()).toList();
+    }
+
+    @Test
+    void newVersionOfANanopublicationThatCannotBeRetrievedFails() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + QUERY_URI + "\""));
+
+        assertEquals(1, command(TEMPLATES_ONLY, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("The nanopublication <" + QUERY_URI + "> cannot be retrieved"), errors.toString());
+    }
+
+    @Test
+    void nanopublicationOfANewVersionIsTakenFromTheGivenFiles() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + QUERY_URI + "\""));
+
+        assertEquals(0, command(TEMPLATES_ONLY, requests, List.of(queryFile())).run(), errors.toString());
+
+        assertEquals(List.of(QUERY_URI), supersededBy(new NanopubImpl(output.toString(), RDFFormat.TRIG)));
+    }
+
+    @Test
+    void nanopublicationOfANewVersionCanBeNamedByItsFile() throws Exception {
+        for (String param : List.of("supersede", "override", "derive")) {
+            output.reset();
+            List<String> requests = List.of(requestFile(param + ".json", ", \"creator\": \"" + ME + "\", \"" + param + "\": \"" + queryFile().replace("\\", "\\\\") + "\""));
+
+            assertEquals(0, command(TEMPLATES_ONLY, requests, List.of()).run(), errors.toString());
+
+            Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+            String link = np.getPubinfo().stream().filter(st -> st.getObject().stringValue().equals(QUERY_URI)).map(st -> st.getPredicate().getLocalName()).findFirst().orElse(null);
+            assertEquals(param.equals("supersede") ? "supersedes" : "wasDerivedFrom", link, param);
+        }
+    }
+
+    @Test
+    void fileOfANewVersionHasToHoldAFinalNanopublication() throws Exception {
+        // What a fill gives is not signed, and has no trusty URI to refer to.
+        assertEquals(0, command(RESOURCES, List.of(requestFile("first.json", ", \"creator\": \"" + ME + "\"")), List.of()).run(), errors.toString());
+        Path unsigned = tempDir.resolve("unsigned.trig");
+        Files.writeString(unsigned, output.toString());
+        output.reset();
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + unsigned.toString().replace("\\", "\\\\") + "\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("has no trusty URI yet"), errors.toString());
+        assertEquals("", output.toString());
+    }
+
+    @Test
+    void fileOfANewVersionHasToBeThere() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"no-such-file.trig\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("For 'supersede', there is no file no-such-file.trig, and it is not the URI of a nanopublication"), errors.toString());
+    }
+
+    @Test
+    void fileOfANewVersionHasToHoldANanopublication() throws Exception {
+        String notANanopub = requestFile("other.json", "");
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + notANanopub.replace("\\", "\\\\") + "\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("For 'supersede', the file " + notANanopub + " cannot be read"), errors.toString());
+    }
+
+    @Test
+    void givenRegistriesAreAskedInPlaceOfTheNetwork() throws Exception {
+        List<String> registries = List.of("https://registry.example.org/", "https://other.example.org/");
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\""));
+        FillTemplate command = command(NanopubResolver.NONE, requests, List.of());
+        command.setRegistryUrls(registries);
+
+        try (MockedStatic<GetNanopub> network = mockStatic(GetNanopub.class)) {
+            network.when(() -> GetNanopub.get(anyString(), eq(registries))).thenAnswer(call -> RESOURCES.getNanopub(call.getArgument(0)));
+
+            assertEquals(0, command.run(), errors.toString());
+
+            network.verify(() -> GetNanopub.get(QUERY_TEMPLATE, registries));
+            network.verify(() -> GetNanopub.get(anyString()), never());
+        }
     }
 
     @Test

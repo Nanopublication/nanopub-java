@@ -5,6 +5,7 @@ import org.eclipse.rdf4j.rio.RDFParserRegistry;
 import org.eclipse.rdf4j.rio.RDFWriterRegistry;
 import org.eclipse.rdf4j.rio.turtle.TurtleParserFactory;
 import org.eclipse.rdf4j.rio.turtle.TurtleWriterFactory;
+import org.nanopub.CliRunner;
 import org.nanopub.NanopubImpl;
 
 import java.io.IOException;
@@ -92,6 +93,7 @@ public class Run {
             runClass = runnableClassesByShortcut.get(cmd);
         }
         if (runClass != null) {
+            CliRunner.setProgramName("np op " + cmd);
             try {
                 runClass.getMethod("main", String[].class).invoke(runClass, (Object) cmdArgs);
             } catch (Exception ex) {
@@ -99,7 +101,7 @@ public class Run {
                 ex.printStackTrace(System.err);
                 System.exit(1);
             }
-        } else if (cmd.equals("help")) {
+        } else if (cmd.equals("help") || cmd.equals("--help")) {
             System.err.println("Available commands:");
             for (Class<?> c : runnableClasses) {
                 String s = runnableClassShortcuts.get(c);

@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.function.IntConsumer;
 
 /**
  * Abstract class for command-line interface (CLI) runners.
@@ -14,13 +15,34 @@ public abstract class CliRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(CliRunner.class);
 
+    // The name the usage text gives the command, as it was typed; set by the dispatcher.
+    private static String programName;
+
+    // How a command ends after printing its usage text; replaced in tests.
+    static IntConsumer exitHandler = System::exit;
+
     /**
      * The JCommander instance that handles command-line arguments.
      */
     private JCommander jc;
 
+    @com.beust.jcommander.Parameter(names = "--help", description = "Show this usage text and exit", help = true)
+    private boolean help;
+
+    /**
+     * Sets the name that the usage text gives the command, such as {@code np fill}. Without one,
+     * the usage text does not name the command.
+     *
+     * @param name the name of the command as it is typed, or null for none
+     */
+    public static void setProgramName(String name) {
+        programName = name;
+    }
+
     /**
      * Initializes the JCommander instance with the given object and command-line arguments.
+     * With {@code --help} among the arguments, the usage text is printed to standard output and
+     * the program ends with exit status 0; no other argument is looked at then.
      *
      * @param obj  the object to be initialized
      * @param args the command-line arguments
@@ -29,6 +51,7 @@ public abstract class CliRunner {
      */
     public static <T extends CliRunner> T initJc(T obj, String[] args) {
         JCommander jc = new JCommander(obj);
+        if (programName != null) jc.setProgramName(programName);
         ((CliRunner) obj).setJc(jc);
         try {
             jc.parse(args);
@@ -37,6 +60,10 @@ public abstract class CliRunner {
             logOrSysout(logger, arguments);
             jc.usage();
             throw ex;
+        }
+        if (((CliRunner) obj).help) {
+            jc.usage();
+            exitHandler.accept(0);
         }
         return obj;
     }

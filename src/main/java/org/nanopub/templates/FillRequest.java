@@ -7,6 +7,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.Value;
 import org.nanopub.Nanopub;
 import org.eclipse.rdf4j.model.vocabulary.FOAF;
 import org.nanopub.vocabulary.NTEMPLATE;
@@ -34,7 +35,8 @@ import java.util.regex.Pattern;
  *   <li>{@code param_<name>}, the value of a placeholder of the assertion template;
  *       {@code prparam_<name>} and {@code piparam<N>_<name>} for the provenance template and
  *       for the publication info template of that number. See {@link TemplateValues} for the
- *       names;</li>
+ *       names, and for the parameters that give the language tag and the label of a
+ *       value, {@code param_<name>__lang} and {@code param_<name>__label};</li>
  *   <li>{@code supersede}, {@code override} or {@code derive}, the nanopublication the new one
  *       is a version of or is derived from (see {@link Mode});</li>
  *   <li>{@code target-namespace}, the namespace the nanopublication gets its URI in.</li>
@@ -45,7 +47,9 @@ import java.util.regex.Pattern;
  * {@code ~~NAMESPACE~~} in the prefixes of a template stand for. What a form knows beyond
  * that, the labels it looked up and the site it runs at, can be given to a request too
  * ({@link #setLabelFromApi(String, String)}, {@link #setLabel(String, String)},
- * {@link #setCreationSite(String)}), but not as parameters.
+ * {@link #setCreationSite(String)}), but not as parameters. A label that a form looks up
+ * for a value is given along with that value instead, as {@code param_<name>__label}
+ * ({@link TemplateValues#setLabel(String, String)}).
  * <p>
  * Unlike the form, a request has to give all values: nothing is read from the
  * nanopublication that is superseded, overridden or derived from, except what
@@ -492,10 +496,11 @@ public class FillRequest implements Serializable {
         // The nanopublication is read again with that creator, so that what it says about
         // another creator is not taken as being about this one.
         SourceReader reader = new SourceReader(nanopub, creator);
+        Map<String, String> labels = reader.getLabelsFromApi();
         FillRequest request = new FillRequest(assertion.getTemplate().getId());
-        reader.getValues(reader.readAssertion(assertion.getTemplate())).copyTo(request.values);
+        getValues(reader, reader.readAssertion(assertion.getTemplate()), labels).copyTo(request.values);
         request.setProvenanceTemplate(provenance.getTemplate().getId());
-        reader.getValues(reader.readProvenance(provenance.getTemplate())).copyTo(request.provenanceValues);
+        getValues(reader, reader.readProvenance(provenance.getTemplate()), labels).copyTo(request.provenanceValues);
         request.creator = creator;
         if (creator != null) {
             for (Statement st : nanopub.getPubinfo()) {
@@ -512,17 +517,37 @@ public class FillRequest implements Serializable {
             if (SourceReader.isLinkTemplate(template)) continue;
             // A template that takes any triple is only there for what the others leave.
             if (SourceReader.isCatchAllTemplate(template, nanopub) && e.getValue().getMatches().isEmpty()) continue;
-            reader.getValues(e.getValue()).copyTo(request.addPubinfoTemplate(template.getId()));
+            getValues(reader, e.getValue(), labels).copyTo(request.addPubinfoTemplate(template.getId()));
         }
-        reader.getLabelsFromApi().forEach(request::setLabelFromApi);
+        labels.forEach(request::setLabelFromApi);
         return request;
+    }
+
+    // The values a match gives, each with the label the nanopublication states for it where
+    // a nanopublication made from the values would state it again: for the value of a guided
+    // choice placeholder. This is what keeps the label when the request is written as
+    // parameters, which have no labels by IRI.
+    private static TemplateValues getValues(SourceReader reader, TemplateMatch match, Map<String, String> labels) {
+        TemplateValues values = reader.getValues(match);
+        Template template = match.getTemplate();
+        for (Map.Entry<IRI, Value> e : match.getContext().getBindings().entrySet()) {
+            IRI key = e.getKey();
+            if (!(e.getValue() instanceof IRI value) || !labels.containsKey(value.stringValue())) continue;
+            if (!template.isGuidedChoicePlaceholder(key) || template.isAgentPlaceholder(key)) continue;
+            String name = TemplateValues.getName(key);
+            if (values.has(name) && !values.get(name).isEmpty()) values.setLabel(name, labels.get(value.stringValue()));
+        }
+        return values;
     }
 
     // ---------- as parameters ----------
 
     /**
      * Returns the request as parameters, named as in a link to the publishing form of
-     * Nanodash. The creation time, the creation site and the labels are not among them.
+     * Nanodash. The creation time, the creation site and the labels given for IRIs
+     * ({@link #setLabel(String, String)}, {@link #setLabelFromApi(String, String)}) are not
+     * among them; the labels given along with values
+     * ({@link TemplateValues#setLabel(String, String)}) are.
      *
      * @return the parameters
      */
