@@ -102,14 +102,14 @@ public class Run {
                 System.exit(1);
             }
         } else if (cmd.equals("help") || cmd.equals("--help")) {
-            System.err.println("Available commands:");
+            System.out.println("Available commands:");
             for (Class<?> c : runnableClasses) {
                 String s = runnableClassShortcuts.get(c);
                 String n = runnableClassNames.get(c);
                 if (s == null) {
-                    System.err.println("- " + n);
+                    System.out.println("- " + n);
                 } else {
-                    System.err.println("- " + s + " / " + n);
+                    System.out.println("- " + s + " / " + n);
                 }
             }
             System.exit(0);

@@ -16,6 +16,7 @@ import org.nanopub.trusty.FixTrustyNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.util.*;
 
 /**
@@ -111,6 +112,25 @@ public class Run {
         addRunnableClass(NanopubRetractorCli.class, "retract");
     }
 
+    // Writes the version and the list of commands. This is what was asked for, so it goes to
+    // standard output, as the usage text of a command does.
+    static void printCommands(PrintStream out) {
+        if (nanopub_java_version == null) {
+            nanopub_java_version = ResourceBundle.getBundle("nanopub-java").getString("nanopub-java.version");
+        }
+        out.println("Nanopub-java version: " + nanopub_java_version);
+        out.println("Available commands:");
+        for (Class<?> c : runnableClasses) {
+            String s = runnableClassShortcuts.get(c);
+            String n = runnableClassNames.get(c);
+            if (s == null) {
+                out.println("- " + n);
+            } else {
+                out.println("- " + s + " / " + n);
+            }
+        }
+    }
+
     /**
      * Runs the specified command with the given arguments.
      *
@@ -142,17 +162,7 @@ public class Run {
                 System.exit(1);
             }
         } else if (cmd.equals("help") || cmd.equals("--help")) {
-            System.err.println("Nanopub-java version: " + nanopub_java_version);
-            System.err.println("Available commands:");
-            for (Class<?> c : runnableClasses) {
-                String s = runnableClassShortcuts.get(c);
-                String n = runnableClassNames.get(c);
-                if (s == null) {
-                    System.err.println("- " + n);
-                } else {
-                    System.err.println("- " + s + " / " + n);
-                }
-            }
+            printCommands(System.out);
             System.exit(0);
         } else {
             System.err.println("ERROR. Unrecognized command: " + cmd);

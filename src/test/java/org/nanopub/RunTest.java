@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the command dispatcher. Only the dispatching path is covered here: every other branch of
@@ -69,6 +70,19 @@ class RunTest {
                 System.setProperty(Run.LOG_LEVEL_PROPERTY, original);
             }
         }
+    }
+
+    @Test
+    void listsTheCommandsOnTheGivenStream() {
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+
+        Run.printCommands(new PrintStream(captured, true, StandardCharsets.UTF_8));
+
+        String printed = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(printed.startsWith("Nanopub-java version: "));
+        assertTrue(printed.contains("Available commands:"));
+        assertTrue(printed.contains("- fill / FillTemplate"));
+        assertTrue(printed.contains("- now / TimestampNow"));
     }
 
     @Test
