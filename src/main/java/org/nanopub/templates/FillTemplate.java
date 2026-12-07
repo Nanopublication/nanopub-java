@@ -1,6 +1,7 @@
 package org.nanopub.templates;
 
 import com.beust.jcommander.ParameterException;
+import com.google.gson.GsonBuilder;
 import net.trustyuri.TrustyUriUtils;
 import org.eclipse.rdf4j.common.exception.RDF4JException;
 import org.eclipse.rdf4j.model.IRI;
@@ -21,13 +22,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Command-line tool that makes nanopublications from templates and values, with a
  * {@link TemplateFiller}. The nanopublications are not signed. It can also print the request
- * of an existing nanopublication, to make a new version from.
+ * of an existing nanopublication, to make a new version from, and the parameters that a
+ * template takes, to write a request for it.
  */
 public class FillTemplate extends CliRunner {
 
@@ -36,6 +39,9 @@ public class FillTemplate extends CliRunner {
 
     @com.beust.jcommander.Parameter(names = "--request-of", description = "Print the request of an existing nanopub instead of filling one: its URI, or a file that holds it")
     private String requestOf;
+
+    @com.beust.jcommander.Parameter(names = "--params-of", description = "Print the parameters of a template instead of filling one, and a request to fill in: the URI of the template, or a file that holds it")
+    private String paramsOf;
 
     @com.beust.jcommander.Parameter(names = "-o", description = "Output file; standard output if not given")
     private File outputFile;
@@ -159,6 +165,30 @@ public class FillTemplate extends CliRunner {
     }
 
     /**
+     * Makes the tool print the parameters of a template instead of filling one: for each
+     * placeholder that takes a value, the name of its parameter, its label, what kind of value
+     * it takes, and whether a value has to be given. This is followed by a request with these
+     * parameters as a JSON object, to fill in; with an output file, the request is written
+     * there instead.
+     *
+     * @param paramsOf the URI of the template, or the name of a file that holds it; null to
+     *                 fill requests
+     */
+    public void setParamsOf(String paramsOf) {
+        this.paramsOf = paramsOf;
+    }
+
+    /**
+     * Sets the file the output is written to, in place of standard output or the stream set
+     * with {@link #setOutput(OutputStream)}.
+     *
+     * @param outputFile the file, or null for none
+     */
+    public void setOutputFile(File outputFile) {
+        this.outputFile = outputFile;
+    }
+
+    /**
      * Sets the profile file the creator is read from if nothing else gives one.
      *
      * @param profileFile the profile file, or null for the default one
@@ -181,11 +211,16 @@ public class FillTemplate extends CliRunner {
         // The nanopublications that requests name by a file, by their URIs.
         Map<String, Nanopub> named = new HashMap<>();
         NanopubResolver resolver = id -> named.containsKey(id) ? named.get(id) : local.getNanopub(id);
-        if (requestOf != null && !requests.isEmpty()) {
-            err.println("Give either requests to fill or --request-of, not both");
+        if ((requestOf != null || paramsOf != null) && !requests.isEmpty()) {
+            err.println("Give either requests to fill or " + (requestOf != null ? "--request-of" : "--params-of") + ", not both");
+            return 1;
+        }
+        if (requestOf != null && paramsOf != null) {
+            err.println("Give either --request-of or --params-of, not both");
             return 1;
         }
         if (requestOf != null) return printRequestOf(resolver);
+        if (paramsOf != null) return printParamsOf(resolver);
         if (requests.isEmpty()) {
             err.println("No request given: a link, a query string, a JSON object, or a file with one of these");
             return 1;
@@ -252,11 +287,146 @@ public class FillTemplate extends CliRunner {
     }
 
     private OutputStream openOutput() throws IOException {
-        return out != null ? out : outputFile != null ? new FileOutputStream(outputFile) : System.out;
+        return outputFile != null ? new FileOutputStream(outputFile) : out != null ? out : System.out;
     }
 
     private void closeOutput(OutputStream target) throws IOException {
-        if (out == null && outputFile != null) target.close();
+        if (outputFile != null) target.close();
+    }
+
+    // ---------- the parameters of a template ----------
+
+    private static final int MAX_LISTED_VALUES = 50;
+
+    // Writes what a request can give for a template: the parameters of the template itself,
+    // and those of the templates that are used along with it. The description is for a person
+    // to read; the request that follows it is to be filled in and given back to this tool.
+    private int printParamsOf(NanopubResolver resolver) throws IOException {
+        boolean fromFile = new File(paramsOf).isFile();
+        Template template;
+        try {
+            template = fromFile ? new Template(readNanopubFile(paramsOf), resolver) : new Template(paramsOf, resolver);
+        } catch (TemplateFillException ex) {
+            err.println("NO PARAMETERS: " + ex.getMessage());
+            return 1;
+        } catch (MalformedTemplateException ex) {
+            err.println("NO PARAMETERS: " + (fromFile ? "the file " + paramsOf : "<" + paramsOf + ">") + " cannot be used as a template: " + ex.getMessage());
+            return 1;
+        } catch (RuntimeException ex) {
+            err.println("NO PARAMETERS: the template <" + paramsOf + "> cannot be retrieved: " + ex);
+            return 1;
+        }
+        PrintStream text = new PrintStream(out != null ? out : System.out, true, StandardCharsets.UTF_8);
+        Map<String, String> skeleton = new LinkedHashMap<>();
+        text.println("Template: " + template.getLabel());
+        text.println("<" + template.getId() + ">");
+        if (template.getDescription() != null && !template.getDescription().isBlank()) {
+            // A description is written for a form, and can have markup.
+            text.println(template.getDescription().replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim());
+        }
+        if (fromFile) text.println("The template is read from a file: give that file with -t when filling a request for it.");
+        text.println();
+        if (template.isProvenanceTemplate() || template.isPubinfoTemplate()) {
+            // Such a template is used along with an assertion template, which the request is for.
+            boolean provenance = template.isProvenanceTemplate();
+            text.println("This is a template for the " + (provenance ? "provenance" : "publication info") + ". A request names it as '"
+                    + (provenance ? "prtemplate" : "pitemplate1") + "', next to the 'template' of the assertion, and gives these parameters for it:");
+            text.println();
+            printParams(text, TemplateParams.of(template), provenance ? "prparam_" : "piparam1_", null);
+            return 0;
+        }
+        skeleton.put("template", template.getId());
+        text.println("Parameters of the assertion:");
+        text.println();
+        printParams(text, TemplateParams.of(template), "param_", skeleton);
+
+        IRI defaultProvenance = template.getDefaultProvenance();
+        String provenanceId = defaultProvenance != null ? defaultProvenance.stringValue() : TemplateFiller.DEFAULT_PROVENANCE_TEMPLATE;
+        Template provenanceTemplate = getOtherTemplate(provenanceId, resolver, text);
+        if (provenanceTemplate != null) {
+            text.println();
+            text.println("Parameters of the provenance, for the template that is used unless 'prtemplate' names another:");
+            text.println(provenanceTemplate.getLabel() + " <" + provenanceId + ">");
+            text.println();
+            List<TemplateParams.Param> params = TemplateParams.of(provenanceTemplate);
+            // The template is named only where it has to be given a value.
+            Map<String, String> named = params.stream().anyMatch(TemplateParams.Param::required) ? skeleton : null;
+            if (named != null) named.put("prtemplate", provenanceId);
+            printParams(text, params, "prparam_", named);
+        }
+
+        List<String> pubinfoIds = new ArrayList<>(List.of(TemplateFiller.CREATOR_PUBINFO_TEMPLATE, TemplateFiller.LICENSE_PUBINFO_TEMPLATE));
+        for (IRI required : template.getRequiredPubInfoElements()) {
+            if (!pubinfoIds.contains(required.stringValue())) pubinfoIds.add(required.stringValue());
+        }
+        text.println();
+        text.println("Parameters of the publication info, for the templates that are used in any case. To give a value");
+        text.println("for one of them, name the template as shown:");
+        int number = 0;
+        for (String pubinfoId : pubinfoIds) {
+            Template pubinfoTemplate = getOtherTemplate(pubinfoId, resolver, text);
+            if (pubinfoTemplate == null) continue;
+            number++;
+            text.println();
+            text.println(pubinfoTemplate.getLabel());
+            text.println("\"pitemplate" + number + "\": \"" + pubinfoId + "\"");
+            text.println();
+            List<TemplateParams.Param> params = TemplateParams.of(pubinfoTemplate);
+            Map<String, String> named = params.stream().anyMatch(TemplateParams.Param::required) ? skeleton : null;
+            if (named != null) named.put("pitemplate" + number, pubinfoId);
+            printParams(text, params, "piparam" + number + "_", named);
+        }
+        // Without a value, the creator is taken from the profile.
+        skeleton.put("creator", "");
+
+        String json = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(skeleton) + "\n";
+        text.println();
+        if (outputFile != null) {
+            Files.writeString(outputFile.toPath(), json, StandardCharsets.UTF_8);
+            text.println("The request to fill in is written to " + outputFile + ".");
+        } else {
+            text.println("Request to fill in:");
+            text.println();
+            text.print(json);
+        }
+        text.flush();
+        return 0;
+    }
+
+    // A template that is used along with the one that is described. That it cannot be had is
+    // said, but does not keep the rest from being described.
+    private static Template getOtherTemplate(String id, NanopubResolver resolver, PrintStream text) {
+        try {
+            return new Template(id, resolver);
+        } catch (MalformedTemplateException | RuntimeException ex) {
+            text.println();
+            text.println("The template <" + id + "> is used too, but cannot be read: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    // Writes the parameters of one template, and adds them to the request to fill in, if
+    // there is one.
+    private static void printParams(PrintStream text, List<TemplateParams.Param> params, String prefix, Map<String, String> skeleton) {
+        if (params.isEmpty()) text.println("  (none)");
+        for (TemplateParams.Param param : params) {
+            String name = prefix + param.name();
+            String status = param.required() ? "required" : "optional";
+            if (param.defaultValue() != null) status += "; default: " + param.defaultValue();
+            if (param.defaultNote() != null) status += "; default: " + param.defaultNote();
+            if (param.repeatable()) status += "; further values as " + name + "__1, " + name + "__2, ...";
+            text.println("  " + name + "  (" + status + ")");
+            if (param.label() != null && !param.label().isBlank()) text.println("      " + param.label().replaceAll("\\s+", " ").trim());
+            text.println("      Value: " + param.kind());
+            int listed = 0;
+            for (Map.Entry<String, String> value : param.possibleValues().entrySet()) {
+                if (++listed > MAX_LISTED_VALUES) break;
+                text.println("        " + value.getKey() + (value.getValue() == null ? "" : "  (" + value.getValue() + ")"));
+            }
+            if (listed > MAX_LISTED_VALUES) text.println("        ... and " + (param.possibleValues().size() - MAX_LISTED_VALUES) + " more");
+            for (String api : param.lookupApis()) text.println("      Looked up by a form at: " + api);
+            if (skeleton != null && param.skeletonValue() != null) skeleton.put(name, param.skeletonValue());
+        }
     }
 
     // Writes the request of an existing nanopublication. It is read out of the way the

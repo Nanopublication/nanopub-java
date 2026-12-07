@@ -284,6 +284,131 @@ class FillTemplateTest {
         assertTrue(errors.toString().startsWith("No request given"), errors.toString());
     }
 
+    private FillTemplate paramsOf(String template) {
+        FillTemplate command = command(RESOURCES, List.of(), List.of());
+        command.setParamsOf(template);
+        return command;
+    }
+
+    @Test
+    void parametersOfATemplateArePrintedWithARequestToFillIn() throws Exception {
+        assertEquals(0, paramsOf("https://w3id.org/np/" + QUERY_TEMPLATE).run(), errors.toString());
+
+        String printed = output.toString();
+        assertTrue(printed.startsWith("Template: Defining a grlc query"), printed);
+        assertTrue(printed.contains("  param_title  (required)\n      title of the query\n      Value: a text\n"), printed);
+        assertTrue(printed.contains("  param_endpoint  (optional; default: https://w3id.org/np/l/nanopub-query-1.1/repo/full)"), printed);
+        // The templates used along with it:
+        assertTrue(printed.contains("  prparam_agent  (optional; default: the creator; further values as prparam_agent__1, prparam_agent__2, ...)"), printed);
+        assertTrue(printed.contains("\"pitemplate2\": \"" + TemplateFiller.LICENSE_PUBINFO_TEMPLATE + "\""), printed);
+        assertTrue(printed.contains("  piparam2_license  (optional; default: https://creativecommons.org/licenses/by/4.0/)"), printed);
+        assertTrue(printed.contains("        https://creativecommons.org/publicdomain/zero/1.0/  (CC0 1.0 Universal (CC0 1.0) Public Domain Dedication)"), printed);
+        // The request has the parameters of the assertion, and names no other template, as none has to be given a value:
+        FillRequest request = FillRequest.fromJson(printed.substring(printed.indexOf("Request to fill in:") + "Request to fill in:".length()));
+        assertEquals("https://w3id.org/np/" + QUERY_TEMPLATE, request.getTemplate());
+        assertEquals(List.of("query", "title", "description", "endpoint", "license", "sparql"), List.copyOf(request.getValues().getNames()));
+        assertEquals("", request.getValues().get("title").text());
+        assertEquals("http://www.apache.org/licenses/LICENSE-2.0", request.getValues().get("license").text());
+        assertNull(request.getProvenanceTemplate());
+        assertTrue(request.getPubinfoTemplates().isEmpty());
+        assertEquals("", errors.toString());
+    }
+
+    @Test
+    void requestToFillInIsWrittenToTheOutputFile() throws Exception {
+        Path file = tempDir.resolve("request.json");
+        FillTemplate command = paramsOf(QUERY_TEMPLATE);
+        command.setOutputFile(file.toFile());
+
+        assertEquals(0, command.run(), errors.toString());
+
+        assertFalse(output.toString().contains("\"template\""), output.toString());
+        assertTrue(output.toString().contains("The request to fill in is written to " + file), output.toString());
+        // Filled in, it gives a nanopublication:
+        String filledIn = Files.readString(file).replace("\"param_query\": \"\"", "\"param_query\": \"get-things\"")
+                .replace("\"param_title\": \"\"", "\"param_title\": \"Get things\"")
+                .replace("\"param_description\": \"\"", "\"param_description\": \"Returns three things.\"")
+                .replace("\"param_sparql\": \"\"", "\"param_sparql\": \"select * where { ?s ?p ?o } limit 3\"")
+                .replace("\"creator\": \"\"", "\"creator\": \"" + ME + "\"");
+        Path filledInFile = tempDir.resolve("filled-in.json");
+        Files.writeString(filledInFile, filledIn);
+        output.reset();
+
+        assertEquals(0, command(RESOURCES, List.of(filledInFile.toString()), List.of()).run(), errors.toString());
+
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertEquals(ME, creatorOf(np));
+        assertTrue(new TemplateComplianceChecker(RESOURCES).check(np).isCompliant());
+    }
+
+    @Test
+    void requestToFillInLacksOnlyWhatHasToBeGiven() throws Exception {
+        Path file = tempDir.resolve("request.json");
+        FillTemplate command = paramsOf(QUERY_TEMPLATE);
+        command.setOutputFile(file.toFile());
+        assertEquals(0, command.run(), errors.toString());
+
+        assertEquals(1, command(RESOURCES, List.of(file.toString()), List.of()).run());
+
+        String problems = errors.toString();
+        for (String required : List.of("param_query", "param_title", "param_description", "param_sparql")) {
+            assertTrue(problems.contains("lacks a value for '" + required + "'") || problems.contains("and a value for '" + required + "'"), problems);
+        }
+        assertFalse(problems.contains("No placeholder"), problems);
+        assertFalse(problems.contains("Unknown parameter"), problems);
+    }
+
+    @Test
+    void parametersOfATemplateForAnotherGraphArePrintedWithoutARequest() throws Exception {
+        assertEquals(0, paramsOf(TemplateFiller.DEFAULT_PROVENANCE_TEMPLATE).run(), errors.toString());
+
+        String printed = output.toString();
+        assertTrue(printed.contains("This is a template for the provenance. A request names it as 'prtemplate'"), printed);
+        assertTrue(printed.contains("  prparam_agent  (optional; default: the creator;"), printed);
+        assertFalse(printed.contains("Request to fill in"), printed);
+
+        output.reset();
+        assertEquals(0, paramsOf(TemplateFiller.LICENSE_PUBINFO_TEMPLATE).run(), errors.toString());
+
+        assertTrue(output.toString().contains("This is a template for the publication info. A request names it as 'pitemplate1'"), output.toString());
+        assertTrue(output.toString().contains("  piparam1_license  (optional;"), output.toString());
+    }
+
+    @Test
+    void parametersOfATemplateInAFileArePrinted() throws Exception {
+        assertEquals(0, paramsOf(resourceFile(QUERY_TEMPLATE).getPath()).run(), errors.toString());
+
+        assertTrue(output.toString().contains("  param_title  (required)"), output.toString());
+        assertTrue(output.toString().contains("give that file with -t"), output.toString());
+    }
+
+    @Test
+    void templateToPrintTheParametersOfHasToBeThere() throws Exception {
+        assertEquals(1, paramsOf("https://w3id.org/np/RA0000000000000000000000000000000000000000000").run());
+        assertTrue(errors.toString().startsWith("NO PARAMETERS: "), errors.toString());
+        assertEquals("", output.toString());
+
+        // A nanopublication that is no template:
+        errors.reset();
+        assertEquals(1, paramsOf(QUERY_URI).run());
+        assertTrue(errors.toString().contains("cannot be used as a template"), errors.toString());
+    }
+
+    @Test
+    void eitherRequestsOrParametersToPrint() throws Exception {
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", "")), List.of());
+        command.setParamsOf(QUERY_TEMPLATE);
+        assertEquals(1, command.run());
+        assertTrue(errors.toString().contains("Give either requests to fill or --params-of, not both"), errors.toString());
+
+        errors.reset();
+        command = paramsOf(QUERY_TEMPLATE);
+        command.setRequestOf(QUERY_URI);
+        assertEquals(1, command.run());
+        assertTrue(errors.toString().contains("Give either --request-of or --params-of, not both"), errors.toString());
+    }
+
+    // The query nanopublication of the resources, as a file of its own.
     private String queryFile() throws Exception {
         return resourceFile(TemplateComplianceCheckerTest.QUERY).getPath();
     }

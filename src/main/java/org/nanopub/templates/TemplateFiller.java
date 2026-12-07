@@ -513,9 +513,7 @@ public class TemplateFiller {
 
         // Whether the position takes its value from the request.
         private boolean takesValue(IRI key) {
-            if (key.stringValue().startsWith(NTEMPLATE.NAMESPACE)) return false;
-            if (template.isSequenceElementPlaceholder(key)) return false;
-            return PlaceholderMatcher.of(template, key).isPlaceholder();
+            return TemplateParams.takesValue(template, key);
         }
 
         // Returns the value of a position, binding it when the position is first met.

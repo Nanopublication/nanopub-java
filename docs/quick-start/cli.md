@@ -237,6 +237,9 @@ Usage: np fill [options] requests
   Options:
     --help
       Show this usage text and exit
+    --params-of
+      Print the parameters of a template instead of filling one, and a request
+      to fill in: the URI of the template, or a file that holds it
     --profile
       Profile file for the creator IRI if neither -c nor the request gives
       one, defaults to ~/.nanopub/profile.yaml
@@ -301,6 +304,54 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 The value of a placeholder is written as it would be typed into the form: an IRI in full, a name
 that is minted within the nanopublication or put after the prefix of the placeholder, or the text
 of a literal.
+
+To see which parameters a template takes, have them printed:
+
+```
+np fill --params-of https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k
+```
+
+```
+Template: Defining a grlc query
+<https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k>
+
+Parameters of the assertion:
+
+  param_query  (required)
+      short ID for query, used as URI suffix
+      Value: a name for a resource, which gets its IRI within the nanopublication
+  param_title  (required)
+      title of the query
+      Value: a text
+  ...
+  param_endpoint  (optional; default: https://w3id.org/np/l/nanopub-query-1.1/repo/full)
+      endpoint URL
+      Value: an IRI
+  ...
+```
+
+For each placeholder that takes a value, this gives the name of the parameter, whether a value
+has to be given, the default value, the label of the placeholder, and what the text of a value
+stands for. A parameter is required if its placeholder stands in a statement that is not optional
+and has no default value. A parameter of a statement that can be repeated takes further values as
+`param_<name>__1`, `param_<name>__2` and so on. For a placeholder whose value is chosen from a
+list, the values are listed with their labels. The parameters of the templates that are used
+along with the template follow: those of its provenance template, and those of the publication
+info templates that every nanopublication gets.
+
+At the end comes a request to fill in: a JSON object with the template and its parameters, each
+with its default value or else an empty text. With `-o`, the request is written to that file
+instead:
+
+```
+np fill --params-of https://w3id.org/np/RA... -o request.json
+# give the values in request.json
+np fill -o my-nanopub.trig request.json
+```
+
+A parameter that is left empty has no value. The template can also be given as a file, for
+one that is not published yet; a template for the provenance or the publication info is described
+without a request to fill in.
 
 The label of a nanopublication is made from the label pattern of its template, such as
 `${argument} opposes ${claim}`. The value of a placeholder that is an IRI stands there with its
