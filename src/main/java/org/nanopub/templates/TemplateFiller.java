@@ -59,8 +59,9 @@ import java.util.regex.Pattern;
  * <p>
  * The nanopublication is not signed, and its URI is a temporary one that it loses when it is
  * signed. A filler looks nothing up: the labels of values chosen from a list
- * ({@code nt:hasLabelFromApi}) are stated only as far as the request gives them
- * ({@link FillRequest#setLabelFromApi(String, String)}).
+ * ({@code nt:hasLabelFromApi}) are stated only as far as the request gives them, for an IRI
+ * ({@link FillRequest#setLabelFromApi(String, String)}) or along with the value of a
+ * placeholder ({@link TemplateValues#setLabel(String, String)}).
  * <p>
  * A filler keeps the templates it has retrieved. It is not safe for use by several threads
  * at a time.
@@ -357,6 +358,8 @@ public class TemplateFiller {
         final Set<IRI> inTriple = new HashSet<>();
         // For the others, why the statement they belong to was left out:
         final Map<IRI, String> leftOut = new HashMap<>();
+        // The labels given for values that are IRIs, by IRI:
+        final Map<String, String> givenLabels = new LinkedHashMap<>();
 
         GraphFill(Template template, TemplateValues values, String paramPrefix, String graphName, String nanopubUri, FillRequest request, Nanopub source) {
             this.template = template;
@@ -547,9 +550,15 @@ public class TemplateFiller {
             if (template.isRootNanopubPlaceholder(key)) {
                 Value root = getRoot(key, raw, matcher, problems);
                 if (root != null) context.pin(key, root);
+                if (root != null && raw != null && !raw.isEmpty()) noteLabel(name, root, problems);
                 return root;
             }
-            if (raw != null && raw.isEmpty()) return null;
+            if (raw != null && raw.isEmpty()) {
+                if (values.getLabel(name) != null) {
+                    problems.add("'" + paramPrefix + name + TemplateValues.LABEL_SUFFIX + "' gives a label, but '" + paramPrefix + name + "' gives no value");
+                }
+                return null;
+            }
             Value value;
             Value inSource = null;
             if (raw != null) {
@@ -570,16 +579,31 @@ public class TemplateFiller {
             Value carriedOver = getCarriedOver(key, value, inSource);
             if (carriedOver != null) {
                 context.pin(key, carriedOver);
+                if (raw != null) noteLabel(name, carriedOver, problems);
                 return carriedOver;
             }
             MatchResult result = context.bind(key, value);
-            if (result.isBindable()) return value;
+            if (result.isBindable()) {
+                if (raw != null) noteLabel(name, value, problems);
+                return value;
+            }
             if (raw == null) return null;
             for (Violation violation : result.violations()) {
                 if (violation.blocking()) problems.add(violation.message() + " (" + paramPrefix + name + ")");
             }
             rejected.add(key);
             return null;
+        }
+
+        // Takes the label that is given for a value, which has to be an IRI to have one.
+        private void noteLabel(String name, Value value, List<String> problems) {
+            String label = values.getLabel(name);
+            if (label == null) return;
+            if (value instanceof IRI iri) {
+                givenLabels.putIfAbsent(iri.stringValue(), label);
+            } else {
+                problems.add("'" + paramPrefix + name + TemplateValues.LABEL_SUFFIX + "' gives a label, but the value of '" + paramPrefix + name + "' is not an IRI");
+            }
         }
 
         // A resource that the existing nanopublication introduces keeps its IRI in a new
@@ -727,13 +751,14 @@ public class TemplateFiller {
         for (GraphFill pubinfo : pubinfos) {
             creator.addPubinfoStatement(NTEMPLATE.WAS_CREATED_FROM_PUBINFO_TEMPLATE, vf.createIRI(pubinfo.template.getId()));
         }
-        String label = getNanopubLabel(request, assertion, creator.getCurrentPubinfoStatements());
+        Map<String, String> valueLabels = getValueLabels(request, all);
+        String label = getNanopubLabel(request, assertion, valueLabels, creator.getCurrentPubinfoStatements());
         if (label != null) creator.addPubinfoStatement(RDFS.LABEL, vf.createLiteral(label));
         for (IRI type : assertion.template.getTargetNanopubTypes()) creator.addPubinfoStatement(NPX.HAS_NANOPUB_TYPE, type);
         if (request.getCreator() != null && request.getCreatorName() != null) {
             creator.addPubinfoStatement(request.getCreator(), FOAF.NAME, vf.createLiteral(request.getCreatorName()));
         }
-        for (Map.Entry<IRI, String> e : getLabelsFromApi(request, all).entrySet()) {
+        for (Map.Entry<IRI, String> e : getLabelsFromApi(valueLabels, all).entrySet()) {
             creator.addPubinfoStatement(e.getKey(), NTEMPLATE.HAS_LABEL_FROM_API, vf.createLiteral(e.getValue()));
         }
         if (request.getCreationSite() != null) {
@@ -744,18 +769,27 @@ public class TemplateFiller {
 
     private static final int MAX_LABEL_FROM_API_LENGTH = 1000;
 
+    // The labels that values have where they come from, by IRI: those the request gives for
+    // IRIs, and those it gives along with the values of placeholders, which come first.
+    private static Map<String, String> getValueLabels(FillRequest request, List<GraphFill> fills) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (GraphFill fill : fills) fill.givenLabels.forEach(labels::putIfAbsent);
+        request.getLabelsFromApi().forEach(labels::putIfAbsent);
+        return labels;
+    }
+
     // The labels from an API that the publication info states: those the request gives for
     // the values of guided choice placeholders. An agent placeholder that is also a guided
     // choice is not one, as a form shows it as a choice of agents.
-    private static Map<IRI, String> getLabelsFromApi(FillRequest request, List<GraphFill> fills) {
+    private static Map<IRI, String> getLabelsFromApi(Map<String, String> valueLabels, List<GraphFill> fills) {
         Map<IRI, String> labels = new LinkedHashMap<>();
-        if (request.getLabelsFromApi().isEmpty()) return labels;
+        if (valueLabels.isEmpty()) return labels;
         for (GraphFill fill : fills) {
             for (Map.Entry<IRI, Value> binding : fill.context.getBindings().entrySet()) {
                 IRI key = binding.getKey();
                 if (!fill.template.isGuidedChoicePlaceholder(key) || fill.template.isAgentPlaceholder(key)) continue;
                 if (!(binding.getValue() instanceof IRI value)) continue;
-                String label = request.getLabelsFromApi().get(value.stringValue());
+                String label = valueLabels.get(value.stringValue());
                 if (label == null) continue;
                 if (label.length() > MAX_LABEL_FROM_API_LENGTH) label = label.substring(0, MAX_LABEL_FROM_API_LENGTH - 3) + "...";
                 labels.putIfAbsent(value, label);
@@ -767,7 +801,7 @@ public class TemplateFiller {
     // The label of the nanopublication, from the pattern of the assertion template: each
     // ${name} in it stands for the value of that placeholder, or for a label of that value
     // if it is an IRI.
-    private static String getNanopubLabel(FillRequest request, GraphFill assertion, List<Statement> pubinfo) {
+    private static String getNanopubLabel(FillRequest request, GraphFill assertion, Map<String, String> valueLabels, List<Statement> pubinfo) {
         String pattern = assertion.template.getNanopubLabelPattern();
         if (pattern == null) return null;
         // A name in the pattern is that of a placeholder, which is an IRI within the template
@@ -788,7 +822,7 @@ public class TemplateFiller {
             if (value instanceof IRI iri) {
                 String label = labels.containsKey(iri) ? labels.get(iri) : assertion.template.getLabel(iri);
                 if (label == null) label = request.getLabels().get(iri.stringValue());
-                if (label == null) label = request.getLabelsFromApi().get(iri.stringValue());
+                if (label == null) label = valueLabels.get(iri.stringValue());
                 if (iri.equals(request.getCreator()) && request.getCreatorName() != null) label = request.getCreatorName();
                 text = label != null && !label.isEmpty() ? label.replaceFirst(" - .*$", "") : getShortName(iri.stringValue());
             } else if (value != null) {

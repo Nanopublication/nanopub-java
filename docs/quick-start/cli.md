@@ -288,6 +288,7 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 | `template` | The template of the assertion. |
 | `param_<name>` | The value of the placeholder of that name. A placeholder that has a value of its own in each repetition of a statement takes `param_<name>` for the first, `param_<name>__1` for the second, and so on. An empty value keeps the default value of the template from being taken. |
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
+| `param_<name>__label` | The label of the value, where the value is an IRI: what the IRI is called where it comes from, such as the title of a work. See below. |
 | `prtemplate`, `prparam_<name>` | The template of the provenance and the values for it. Without one, the default provenance template of the assertion template is used, or else "Attributed to myself/others". |
 | `pitemplate1`, `piparam1_<name>` | A template of the publication info and the values for it; further ones with 2, 3 and so on. The templates for the creator and the license (CC BY 4.0 unless a value is given) are used in any case, as are those the assertion template requires. |
 | `supersede` | The nanopublication the new one is a new version of: its URI, or a file that holds it. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |
@@ -300,6 +301,23 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 The value of a placeholder is written as it would be typed into the form: an IRI in full, a name
 that is minted within the nanopublication or put after the prefix of the placeholder, or the text
 of a literal.
+
+The label of a nanopublication is made from the label pattern of its template, such as
+`${argument} opposes ${claim}`. The value of a placeholder that is an IRI stands there with its
+label, if the template or the request gives one, and otherwise with the last part of the IRI.
+`param_<name>__label` gives the label for the value of `param_<name>`:
+
+```json
+{
+  "param_claim": "https://w3id.org/np/RA.../claim",
+  "param_claim__label": "Cats are mammals"
+}
+```
+
+Where the placeholder is one whose value a form looks up at a source the template names (a guided
+choice), the publication info also states the label with `nt:hasLabelFromApi`, as the form does
+with the label it found there. The command itself looks nothing up. A request printed with
+`--request-of` has the labels that the nanopublication states in this way.
 
 Unlike the form, the command reads no values from the nanopublication named by `supersede`,
 `override` or `derive`: all values have to be given. Parameters that would have the form read

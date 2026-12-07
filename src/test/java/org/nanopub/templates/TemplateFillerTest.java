@@ -25,6 +25,7 @@ import org.nanopub.vocabulary.NTEMPLATE;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -230,6 +231,77 @@ class TemplateFillerTest {
         assertEquals(Set.of("\"Apples by Some One, see The apple tree\""), objects(np, RDFS.LABEL));
         ComplianceReport report = new TemplateComplianceChecker(resolver).check(np);
         assertTrue(report.isCompliant(), report.getIssues().toString());
+    }
+
+    @Test
+    void labelGivenAlongWithAValueIsStatedAsOneFromAnApi() throws Exception {
+        register(choiceTemplate());
+        FillRequest request = request(TEMPLATE).set("topic", APPLES).set("who", SOMEONE).set("other", TREE);
+        request.getValues().setLabel("topic", "Apples - the fruit").setLabel("who", "Some One").setLabel("other", "The apple tree");
+
+        Nanopub np = fill(request);
+
+        // As with a label given for the IRI: only the guided choice states it, and all go
+        // into the label of the nanopublication.
+        assertEquals(Set.of(APPLES + " nt:hasLabelFromApi \"Apples - the fruit\""),
+                triples(np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)).toList(), np));
+        assertEquals(Set.of("\"Apples by Some One, see The apple tree\""), objects(np, RDFS.LABEL));
+        ComplianceReport report = new TemplateComplianceChecker(resolver).check(np);
+        assertTrue(report.isCompliant(), report.getIssues().toString());
+    }
+
+    @Test
+    void labelOfAValueIsAParameter() throws Exception {
+        register(choiceTemplate());
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("template", TEMPLATE);
+        params.put("param_topic", APPLES);
+        params.put("param_topic__label", "Apples");
+        params.put("param_who", SOMEONE);
+        params.put("creator", ME.stringValue());
+
+        FillRequest request = FillRequest.fromParams(params);
+        Nanopub np = fill(request.setCreationTime(new Date(0)));
+
+        assertEquals("Apples", request.getValues().getLabel("topic"));
+        assertEquals(Set.of("Apples"), labelsFromApi(np));
+        assertEquals(Set.of("\"Apples by 0000-0000-0000-0002, see \""), objects(np, RDFS.LABEL));
+        // Written as parameters again, the label is still there:
+        assertEquals("Apples", request.toParams().get("param_topic__label"));
+        assertEquals("Apples", FillRequest.fromJson(request.toJson()).getValues().getLabel("topic"));
+    }
+
+    @Test
+    void labelGivenWithAValueComesBeforeOneGivenForItsIri() throws Exception {
+        register(choiceTemplate());
+        FillRequest request = request(TEMPLATE).set("topic", APPLES).set("who", SOMEONE).setLabelFromApi(APPLES, "Apples, as looked up before");
+        request.getValues().setLabel("topic", "Apples");
+
+        assertEquals(Set.of("Apples"), labelsFromApi(fill(request)));
+    }
+
+    private static Set<String> labelsFromApi(Nanopub np) {
+        Set<String> labels = new TreeSet<>();
+        for (Statement st : np.getPubinfo()) {
+            if (st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)) labels.add(st.getObject().stringValue());
+        }
+        return labels;
+    }
+
+    @Test
+    void labelIsOnlyTakenForAValueThatIsAnIri() throws Exception {
+        register(thingTemplate());
+        FillRequest literal = request(TEMPLATE).set("thing", "apple").set("name", "Apple");
+        literal.getValues().setLabel("name", "The apple");
+        assertProblem(problems(literal), "'param_name__label' gives a label, but the value of 'param_name' is not an IRI");
+
+        register(choiceTemplate());
+        FillRequest empty = request(TEMPLATE).set("topic", APPLES).set("who", SOMEONE).set("other", "");
+        empty.getValues().setLabel("other", "The apple tree");
+        assertProblem(problems(empty), "'param_other__label' gives a label, but 'param_other' gives no value");
+
+        Map<String, String> params = new LinkedHashMap<>(Map.of("template", TEMPLATE, "param_topic", APPLES, "param_who", SOMEONE, "param_other__label", "The apple tree"));
+        assertProblem(problems(FillRequest.fromParams(params).setCreator(ME)), "No placeholder of the assertion template answers to 'param_other__label'");
     }
 
     @Test

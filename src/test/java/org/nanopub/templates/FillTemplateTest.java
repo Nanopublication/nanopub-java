@@ -13,6 +13,7 @@ import org.nanopub.NanopubUtils;
 import org.nanopub.extra.server.GetNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.NPX;
+import org.nanopub.vocabulary.NTEMPLATE;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -21,6 +22,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -175,6 +179,32 @@ class FillTemplateTest {
         assertTrue(np.getAssertion().stream().anyMatch(st -> st.getObject().stringValue().equals("HTML test, improved")));
         assertEquals(List.of(QUERY_URI), np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NPX.SUPERSEDES)).map(st -> st.getObject().stringValue()).toList());
         assertTrue(new TemplateComplianceChecker(RESOURCES).check(np).isCompliant());
+    }
+
+    @Test
+    void printedRequestKeepsTheLabelsOfValuesChosenFromAList() throws Exception {
+        Nanopub view = new NanopubImpl(resourceFile(TemplateComplianceCheckerTest.VIEW));
+        List<Statement> labels = view.getPubinfo().stream().filter(st -> st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)).toList();
+        assertEquals(2, labels.size());
+
+        assertEquals(0, requestOf(resourceFile(TemplateComplianceCheckerTest.VIEW).getPath()).run(), errors.toString());
+
+        // Each label is given along with the value it is the label of:
+        String json = output.toString();
+        Map<String, String> params = FillRequest.fromJson(json).toParams();
+        for (Statement label : labels) {
+            String name = params.entrySet().stream().filter(e -> e.getValue().equals(label.getSubject().stringValue())).map(Map.Entry::getKey).findFirst().orElseThrow();
+            assertEquals(label.getObject().stringValue(), params.get(name + TemplateValues.LABEL_SUFFIX), name);
+        }
+        // So a new version made from the request states them again:
+        Path file = tempDir.resolve("request.json");
+        Files.writeString(file, json.replaceFirst("\\{", "{\n  \"supersede\": \"https://w3id.org/np/" + TemplateComplianceCheckerTest.VIEW + "\","));
+        output.reset();
+        assertEquals(0, command(RESOURCES, List.of(file.toString()), List.of()).run(), errors.toString());
+
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertEquals(Set.copyOf(labels.stream().map(st -> st.getSubject() + " " + st.getObject()).toList()),
+                np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NTEMPLATE.HAS_LABEL_FROM_API)).map(st -> st.getSubject() + " " + st.getObject()).collect(Collectors.toSet()));
     }
 
     @Test

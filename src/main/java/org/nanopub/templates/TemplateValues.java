@@ -22,6 +22,9 @@ import java.util.TreeSet;
  * name for the first, {@code title__1} for the second, {@code title__2} for the third, and so
  * on. These are the names of Nanodash's {@code param_} parameters, without that prefix.
  * <p>
+ * A value that is an IRI can be given a label ({@link #setLabel(String, String)}), which is
+ * the parameter {@code title__label} for the value {@code title}.
+ * <p>
  * What the text of a value means depends on the kind of placeholder, see
  * {@link PlaceholderMatcher#toValue(RawValue, BindingContext)}. A value with an empty text
  * says that the placeholder is to have no value, not even the default one of the template.
@@ -34,7 +37,15 @@ public class TemplateValues implements Serializable {
      */
     public static final String LANGUAGE_SUFFIX = "__lang";
 
+    /**
+     * What follows the name of a placeholder in the name of the parameter that gives the
+     * label of its value, as in {@code topic__label}.
+     */
+    public static final String LABEL_SUFFIX = "__label";
+
     private final Map<String, RawValue> values = new LinkedHashMap<>();
+    // The labels of values that are IRIs, by the names the values are given under.
+    private final Map<String, String> labels = new HashMap<>();
 
     /**
      * Creates an empty set of values.
@@ -109,6 +120,35 @@ public class TemplateValues implements Serializable {
     }
 
     /**
+     * Gives a label for the value of a placeholder, which has to be an IRI: the label the IRI
+     * has where it comes from, such as the name of a person or the title of a work. It is
+     * used for the label of the nanopublication, and for the value of a guided choice
+     * placeholder the publication info states it with {@code nt:hasLabelFromApi}, as a form
+     * does with the label it looked up.
+     *
+     * @param name  the name of the placeholder, with a {@code __N} suffix for a repetition
+     * @param label the label, or null or a blank text for none
+     * @return this object
+     */
+    public TemplateValues setLabel(String name, String label) {
+        Objects.requireNonNull(name, "name");
+        if (label == null || label.isBlank()) {
+            labels.remove(name);
+        } else {
+            labels.put(name, label);
+        }
+        return this;
+    }
+
+    /**
+     * @param name the name of the placeholder, with a {@code __N} suffix for a repetition
+     * @return the label given for the value under that name, or null if there is none
+     */
+    public String getLabel(String name) {
+        return labels.get(name);
+    }
+
+    /**
      * @param name the name of the placeholder, with a {@code __N} suffix for a repetition
      * @return true if a value is given under that name, be it an empty one
      */
@@ -131,8 +171,9 @@ public class TemplateValues implements Serializable {
     }
 
     /**
-     * Returns the values as parameters: the text of each value under its name, and its
-     * language tag, if it has one, under the name followed by {@link #LANGUAGE_SUFFIX}.
+     * Returns the values as parameters: the text of each value under its name, its language
+     * tag, if it has one, under the name followed by {@link #LANGUAGE_SUFFIX}, and its label,
+     * if one is given, under the name followed by {@link #LABEL_SUFFIX}.
      *
      * @return the parameters, in the order the values were given
      */
@@ -141,6 +182,7 @@ public class TemplateValues implements Serializable {
         for (Map.Entry<String, RawValue> e : values.entrySet()) {
             params.put(e.getKey(), e.getValue().text());
             if (e.getValue().languageTag() != null) params.put(e.getKey() + LANGUAGE_SUFFIX, e.getValue().languageTag());
+            if (labels.containsKey(e.getKey())) params.put(e.getKey() + LABEL_SUFFIX, labels.get(e.getKey()));
         }
         return params;
     }
@@ -161,7 +203,13 @@ public class TemplateValues implements Serializable {
                 String base = name.substring(0, name.length() - LANGUAGE_SUFFIX.length());
                 if (params.containsKey(base)) continue;
             }
+            if (name.endsWith(LABEL_SUFFIX)) {
+                // The same holds for a label.
+                String base = name.substring(0, name.length() - LABEL_SUFFIX.length());
+                if (params.containsKey(base)) continue;
+            }
             values.set(name, new RawValue(e.getValue(), params.get(name + LANGUAGE_SUFFIX)));
+            values.setLabel(name, params.get(name + LABEL_SUFFIX));
         }
         return values;
     }
@@ -227,17 +275,19 @@ public class TemplateValues implements Serializable {
     }
 
     void copyTo(TemplateValues target) {
+        for (String name : values.keySet()) target.labels.remove(name);
         target.values.putAll(values);
+        target.labels.putAll(labels);
     }
 
     @Override
     public boolean equals(Object obj) {
-        return obj instanceof TemplateValues other && values.equals(other.values);
+        return obj instanceof TemplateValues other && values.equals(other.values) && labels.equals(other.labels);
     }
 
     @Override
     public int hashCode() {
-        return values.hashCode();
+        return Objects.hash(values, labels);
     }
 
     @Override
