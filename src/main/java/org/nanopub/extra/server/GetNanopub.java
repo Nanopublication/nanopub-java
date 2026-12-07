@@ -70,6 +70,9 @@ public class GetNanopub extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-l", description = "Use a local server, e.g. http://localhost:7880/")
     private String localServer;
 
+    @com.beust.jcommander.Parameter(names = "-u", description = "Registry URL to retrieve from, instead of the default registries; can be given several times; not with -i or -c")
+    private List<String> registryUrls = new ArrayList<>();
+
     @com.beust.jcommander.Parameter(names = "--simulate-unreliable-connection",
             description = "Simulate an unreliable connection for testing purposes")
     private boolean simUnrelConn;
@@ -87,6 +90,11 @@ public class GetNanopub extends CliRunner {
         try {
             GetNanopub obj = CliRunner.initJc(new GetNanopub(), args);
             simulateUnreliableConnection = obj.simUnrelConn;
+            if (!obj.registryUrls.isEmpty() && (obj.getIndex || obj.getIndexContent || obj.mongoDbHost != null)) {
+                // An index is fetched from all registries at once, and that list is cached.
+                System.err.println("The option -u cannot be combined with -i, -c or --mongodb-host");
+                System.exit(1);
+            }
             obj.run();
             int exitStatus = obj.exitStatus();
             if (exitStatus != 0) {
@@ -456,7 +464,9 @@ public class GetNanopub extends CliRunner {
                     reportIndexNanopubsNotRetrieved(nanopubId, fetchIndex.getFailedCount());
                 } else {
                     Nanopub np;
-                    if (db == null) {
+                    if (!registryUrls.isEmpty()) {
+                        np = get(nanopubId, registryUrls);
+                    } else if (db == null) {
                         np = get(nanopubId);
                     } else {
                         np = get(nanopubId, db);

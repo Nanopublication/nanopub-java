@@ -249,8 +249,12 @@ Usage: np fill [options] requests
     -o
       Output file; standard output if not given
     -t
-      File with a template nanopub to use instead of retrieving it; can be
-      given several times
+      File with nanopubs to use instead of retrieving them: a template that is
+      not published yet, or the nanopub named by supersede, override or
+      derive; can be given several times
+    -u
+      Registry URL to retrieve templates and other nanopubs from, instead of
+      the default registries; can be given several times
 ```
 
 The command makes a nanopublication from templates and the values of their placeholders, as the
@@ -286,9 +290,9 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
 | `prtemplate`, `prparam_<name>` | The template of the provenance and the values for it. Without one, the default provenance template of the assertion template is used, or else "Attributed to myself/others". |
 | `pitemplate1`, `piparam1_<name>` | A template of the publication info and the values for it; further ones with 2, 3 and so on. The templates for the creator and the license (CC BY 4.0 unless a value is given) are used in any case, as are those the assertion template requires. |
-| `supersede` | The nanopublication the new one is a new version of. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |
-| `override` | The nanopublication the new one is another definition of. It is linked with `prov:wasDerivedFrom`, and the resources it introduces and its root definition are kept. |
-| `derive` | The nanopublication the new one is derived from. It is linked with `prov:wasDerivedFrom`; nothing is kept. |
+| `supersede` | The nanopublication the new one is a new version of: its URI, or a file that holds it. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |
+| `override` | The nanopublication the new one is another definition of, given in the same way. It is linked with `prov:wasDerivedFrom`, and the resources it introduces and its root definition are kept. |
+| `derive` | The nanopublication the new one is derived from, given in the same way. It is linked with `prov:wasDerivedFrom`; nothing is kept. |
 | `target-namespace` | The namespace the nanopublication gets its URI in, instead of `https://w3id.org/np/`. |
 | `creator`, `creator-name` | The creator, whom a form takes from the person logged in. Without one, the `orcid_id` of the profile is taken. |
 | `space`, `namespace` | What `~~SPACE~~` and `~~NAMESPACE~~` stand for in the prefixes of a template, which a form takes from the page it is opened on. |
@@ -333,6 +337,28 @@ CANNOT FILL: request.json
 
 The templates are retrieved from the nanopublication network, at exactly the versions named. To
 use a template that is not published yet, give its file with `-t`.
+
+The nanopublication named by `supersede`, `override` or `derive` is retrieved too, so by its URI
+it is only found if it is published on the registries that are asked. For one that is signed but
+not published yet, give the signed file: as the value of the parameter, or with `-t` and the URI
+as the value. A file name is taken from the directory the command is run in.
+
+```
+# in request.json:  "supersede": "first-version.signed.trig"
+np fill -o new-version.trig request.json
+```
+
+For a nanopublication that is on other registries than the default ones, such as a test registry,
+name the registries with `-u`. They are asked in place of the default ones, also for the
+templates, so name a registry that has the templates as well:
+
+```
+np fill -u https://test.registry.knowledgepixels.com/ -u https://registry.knowledgepixels.com/ request.json
+```
+
+`np get` takes `-u` in the same way, and `np publish` takes it for the registry to publish to. The
+environment variable `NANOPUB_REGISTRY_INSTANCES` sets the registries for all commands: a list of
+URLs separated by spaces, which replaces the default registries.
 
 ## Shacl Validation
 

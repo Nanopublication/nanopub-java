@@ -1,6 +1,7 @@
 package org.nanopub.templates;
 
 import com.beust.jcommander.ParameterException;
+import net.trustyuri.TrustyUriUtils;
 import org.eclipse.rdf4j.common.exception.RDF4JException;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.rio.RDFFormat;
@@ -19,7 +20,9 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Command-line tool that makes nanopublications from templates and values, with a
@@ -37,8 +40,11 @@ public class FillTemplate extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-o", description = "Output file; standard output if not given")
     private File outputFile;
 
-    @com.beust.jcommander.Parameter(names = "-t", description = "File with a template nanopub to use instead of retrieving it; can be given several times")
+    @com.beust.jcommander.Parameter(names = "-t", description = "File with nanopubs to use instead of retrieving them: a template that is not published yet, or the nanopub named by supersede, override or derive; can be given several times")
     private List<String> templateFiles = new ArrayList<>();
+
+    @com.beust.jcommander.Parameter(names = "-u", description = "Registry URL to retrieve templates and other nanopubs from, instead of the default registries; can be given several times")
+    private List<String> registryUrls = new ArrayList<>();
 
     @com.beust.jcommander.Parameter(names = "-c", description = "The IRI of the creator, typically an ORCID IRI; overrides the one of the request")
     private String creator;
@@ -80,8 +86,10 @@ public class FillTemplate extends CliRunner {
      * @param requests      the requests: each a link to the publishing form of Nanodash, the
      *                      query string of one, or a JSON object, or the name of a file that
      *                      holds one of these
-     * @param templateFiles files with template nanopublications to use instead of retrieving
-     *                      them, for templates that are not published yet
+     * @param templateFiles files with nanopublications to use instead of retrieving them: for
+     *                      templates that are not published yet, and for a nanopublication
+     *                      that is not published yet and that a new one is a version of or is
+     *                      derived from
      */
     public FillTemplate(List<String> requests, List<String> templateFiles) {
         this.requests = new ArrayList<>(requests);
@@ -116,6 +124,17 @@ public class FillTemplate extends CliRunner {
      */
     public void setResolver(NanopubResolver resolver) {
         this.networkResolver = resolver;
+    }
+
+    /**
+     * Sets the registries that nanopublications are retrieved from, in place of the default
+     * registries of the network. A resolver set with {@link #setResolver(NanopubResolver)} is
+     * not asked then.
+     *
+     * @param registryUrls the URLs of the registries; none for the default registries
+     */
+    public void setRegistryUrls(List<String> registryUrls) {
+        this.registryUrls = new ArrayList<>(registryUrls);
     }
 
     /**
@@ -157,7 +176,11 @@ public class FillTemplate extends CliRunner {
      * @throws IOException if a file cannot be read or written
      */
     public int run() throws IOException {
-        NanopubResolver resolver = LocalNanopubs.resolver(templateFiles, networkResolver);
+        NanopubResolver network = registryUrls.isEmpty() ? networkResolver : NanopubResolver.forRegistries(registryUrls);
+        NanopubResolver local = LocalNanopubs.resolver(templateFiles, network);
+        // The nanopublications that requests name by a file, by their URIs.
+        Map<String, Nanopub> named = new HashMap<>();
+        NanopubResolver resolver = id -> named.containsKey(id) ? named.get(id) : local.getNanopub(id);
         if (requestOf != null && !requests.isEmpty()) {
             err.println("Give either requests to fill or --request-of, not both");
             return 1;
@@ -175,6 +198,7 @@ public class FillTemplate extends CliRunner {
             String text = file.isFile() ? Files.readString(file.toPath(), StandardCharsets.UTF_8) : given;
             try {
                 FillRequest request = FillRequest.parse(text);
+                useSourceFile(request, named);
                 IRI creatorIri = getCreator();
                 if (creatorIri != null) {
                     request.setCreator(creatorIri);
@@ -200,6 +224,31 @@ public class FillTemplate extends CliRunner {
             closeOutput(target);
         }
         return 0;
+    }
+
+    // A request can name the nanopublication the new one is a version of or is derived from by
+    // a file that holds it, as that nanopublication need not be published yet. The request
+    // then gets its URI, and the nanopublication is found under it.
+    private void useSourceFile(FillRequest request, Map<String, Nanopub> named) throws IOException, TemplateFillException {
+        String source = request.getSource();
+        if (source == null) return;
+        if (!new File(source).isFile()) {
+            if (source.contains(":") || LocalNanopubs.getArtifactCode(source) != null) return;
+            throw new TemplateFillException("For '" + request.getMode().getParam() + "', there is no file " + source
+                    + ", and it is not the URI of a nanopublication");
+        }
+        Nanopub np;
+        try {
+            np = readNanopubFile(source);
+        } catch (TemplateFillException ex) {
+            throw new TemplateFillException("For '" + request.getMode().getParam() + "', " + ex.getMessage());
+        }
+        if (!TrustyUriUtils.isPotentialTrustyUri(np.getUri())) {
+            throw new TemplateFillException("The nanopublication in the file " + source + " has no trusty URI yet, so '"
+                    + request.getMode().getParam() + "' cannot refer to it: sign it first, and give the signed file");
+        }
+        named.put(np.getUri().stringValue(), np);
+        request.setSource(request.getMode(), np.getUri().stringValue());
     }
 
     private OutputStream openOutput() throws IOException {
@@ -269,13 +318,18 @@ public class FillTemplate extends CliRunner {
             if (np == null) throw new TemplateFillException("there is no file " + requestOf + ", and no nanopublication of that URI can be retrieved");
             return np;
         }
+        return readNanopubFile(requestOf);
+    }
+
+    // Reads the one nanopublication of a file.
+    private static Nanopub readNanopubFile(String fileName) throws IOException, TemplateFillException {
         List<Nanopub> found = new ArrayList<>();
         try {
-            MultiNanopubRdfHandler.process(file, found::add);
+            MultiNanopubRdfHandler.process(new File(fileName), found::add);
         } catch (RDF4JException | MalformedNanopubException ex) {
-            throw new TemplateFillException("the file " + requestOf + " cannot be read: " + ex.getMessage());
+            throw new TemplateFillException("the file " + fileName + " cannot be read: " + ex.getMessage());
         }
-        if (found.size() != 1) throw new TemplateFillException("the file " + requestOf + " holds " + found.size() + " nanopublications; one is needed");
+        if (found.size() != 1) throw new TemplateFillException("the file " + fileName + " holds " + found.size() + " nanopublications; one is needed");
         return found.get(0);
     }
 

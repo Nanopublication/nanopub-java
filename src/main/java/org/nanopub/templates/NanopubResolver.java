@@ -4,6 +4,8 @@ import org.nanopub.Nanopub;
 import org.nanopub.extra.server.GetNanopub;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Retrieves the nanopublications a {@link Template} refers to: the template itself when it is
@@ -39,6 +41,22 @@ public interface NanopubResolver extends Serializable {
      * @return the nanopublication, or null if it cannot be retrieved
      */
     Nanopub getNanopub(String uriOrArtifactCode);
+
+    /**
+     * Returns a resolver that retrieves nanopublications from the given registries only, in
+     * place of the default registries of the network. This is how a nanopublication is found
+     * that is on a test registry.
+     *
+     * @param registryUrls the URLs of the registries, asked in this order
+     * @return the resolver
+     */
+    static NanopubResolver forRegistries(List<String> registryUrls) {
+        List<String> urls = new ArrayList<>(registryUrls);
+        return uriOrArtifactCode -> {
+            String artifactCode = LocalNanopubs.getArtifactCode(uriOrArtifactCode);
+            return artifactCode == null ? null : GetNanopub.get(artifactCode, urls);
+        };
+    }
 
     private static Nanopub getFromNetwork(String uriOrArtifactCode) {
         String artifactCode = LocalNanopubs.getArtifactCode(uriOrArtifactCode);

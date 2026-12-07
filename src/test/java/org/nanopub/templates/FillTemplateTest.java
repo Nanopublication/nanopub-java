@@ -5,10 +5,12 @@ import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubImpl;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.server.GetNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.NPX;
 
@@ -21,6 +23,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.nanopub.templates.TemplateComplianceCheckerTest.RESOURCES;
 import static org.nanopub.templates.TemplateComplianceCheckerTest.resourceFile;
 
@@ -246,6 +252,100 @@ class FillTemplateTest {
         errors.reset();
         assertEquals(1, command(RESOURCES, List.of(), List.of()).run());
         assertTrue(errors.toString().startsWith("No request given"), errors.toString());
+    }
+
+    private String queryFile() throws Exception {
+        return resourceFile(TemplateComplianceCheckerTest.QUERY).getPath();
+    }
+
+    // A resolver that has the templates, but not the query nanopublication.
+    private static final NanopubResolver TEMPLATES_ONLY = id -> id.contains(TemplateComplianceCheckerTest.QUERY) ? null : RESOURCES.getNanopub(id);
+
+    private static List<String> supersededBy(Nanopub np) {
+        return np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NPX.SUPERSEDES)).map(st -> st.getObject().stringValue()).toList();
+    }
+
+    @Test
+    void newVersionOfANanopublicationThatCannotBeRetrievedFails() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + QUERY_URI + "\""));
+
+        assertEquals(1, command(TEMPLATES_ONLY, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("The nanopublication <" + QUERY_URI + "> cannot be retrieved"), errors.toString());
+    }
+
+    @Test
+    void nanopublicationOfANewVersionIsTakenFromTheGivenFiles() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + QUERY_URI + "\""));
+
+        assertEquals(0, command(TEMPLATES_ONLY, requests, List.of(queryFile())).run(), errors.toString());
+
+        assertEquals(List.of(QUERY_URI), supersededBy(new NanopubImpl(output.toString(), RDFFormat.TRIG)));
+    }
+
+    @Test
+    void nanopublicationOfANewVersionCanBeNamedByItsFile() throws Exception {
+        for (String param : List.of("supersede", "override", "derive")) {
+            output.reset();
+            List<String> requests = List.of(requestFile(param + ".json", ", \"creator\": \"" + ME + "\", \"" + param + "\": \"" + queryFile().replace("\\", "\\\\") + "\""));
+
+            assertEquals(0, command(TEMPLATES_ONLY, requests, List.of()).run(), errors.toString());
+
+            Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+            String link = np.getPubinfo().stream().filter(st -> st.getObject().stringValue().equals(QUERY_URI)).map(st -> st.getPredicate().getLocalName()).findFirst().orElse(null);
+            assertEquals(param.equals("supersede") ? "supersedes" : "wasDerivedFrom", link, param);
+        }
+    }
+
+    @Test
+    void fileOfANewVersionHasToHoldAFinalNanopublication() throws Exception {
+        // What a fill gives is not signed, and has no trusty URI to refer to.
+        assertEquals(0, command(RESOURCES, List.of(requestFile("first.json", ", \"creator\": \"" + ME + "\"")), List.of()).run(), errors.toString());
+        Path unsigned = tempDir.resolve("unsigned.trig");
+        Files.writeString(unsigned, output.toString());
+        output.reset();
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + unsigned.toString().replace("\\", "\\\\") + "\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("has no trusty URI yet"), errors.toString());
+        assertEquals("", output.toString());
+    }
+
+    @Test
+    void fileOfANewVersionHasToBeThere() throws Exception {
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"no-such-file.trig\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("For 'supersede', there is no file no-such-file.trig, and it is not the URI of a nanopublication"), errors.toString());
+    }
+
+    @Test
+    void fileOfANewVersionHasToHoldANanopublication() throws Exception {
+        String notANanopub = requestFile("other.json", "");
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\", \"supersede\": \"" + notANanopub.replace("\\", "\\\\") + "\""));
+
+        assertEquals(1, command(RESOURCES, requests, List.of()).run());
+
+        assertTrue(errors.toString().contains("For 'supersede', the file " + notANanopub + " cannot be read"), errors.toString());
+    }
+
+    @Test
+    void givenRegistriesAreAskedInPlaceOfTheNetwork() throws Exception {
+        List<String> registries = List.of("https://registry.example.org/", "https://other.example.org/");
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\""));
+        FillTemplate command = command(NanopubResolver.NONE, requests, List.of());
+        command.setRegistryUrls(registries);
+
+        try (MockedStatic<GetNanopub> network = mockStatic(GetNanopub.class)) {
+            network.when(() -> GetNanopub.get(anyString(), eq(registries))).thenAnswer(call -> RESOURCES.getNanopub(call.getArgument(0)));
+
+            assertEquals(0, command.run(), errors.toString());
+
+            network.verify(() -> GetNanopub.get(QUERY_TEMPLATE, registries));
+            network.verify(() -> GetNanopub.get(anyString()), never());
+        }
     }
 
     @Test
