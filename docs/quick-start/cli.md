@@ -115,7 +115,7 @@ np fill --request-of signed.comment.trig -o next.json
 ```
 
 In `next.json`, change the value of `param_comment`, and add the nanopublication that the new one
-supersedes, as its file or its URI:
+supersedes, as its file:
 
 ```json
   "supersede": "signed.comment.trig",
@@ -131,6 +131,10 @@ np publish -u https://test.registry.knowledgepixels.com/ signed.comment2.trig
 
 The new nanopublication links to the first one with `npx:supersedes`, and the query of step 5 now
 lists it in place of the first one. The first one is still there: `np get` returns it as before.
+
+`supersede` takes the URI of the first version too, but `np fill` then has to retrieve it, and the
+first version is on the test registry only. For the URI, name that registry with `-u`, and a
+registry that has the template as well, as [Filling a Template](#filling-a-template) describes.
 
 ### On the live network
 
@@ -226,7 +230,8 @@ Usage: np check [options] input-nanopubs
 ```
 
 This works for the subcommands of `op` too, as in `np op filter --help`. The usage text goes to
-standard output, and the exit status is 0.
+standard output, and the exit status is 0. The same holds for the lists of commands that
+`np help`, `np --help`, `np op help` and `np op --help` print.
 
 ## Log Output
 
@@ -621,6 +626,11 @@ np fill -u https://test.registry.knowledgepixels.com/ -u https://registry.knowle
 `np get` takes `-u` in the same way, and `np publish` takes it for the registry to publish to. The
 environment variable `NANOPUB_REGISTRY_INSTANCES` sets the registries for all commands: a list of
 URLs separated by spaces, which replaces the default registries.
+
+`NANOPUB_QUERY_INSTANCES` does the same for the query services that `np query` asks, as in step 5
+of [A First Nanopublication](#a-first-nanopublication). Code that uses the library can set both
+as system properties instead, `nanopub.registry.instances` and `nanopub.query.instances`, which
+take precedence over the environment variables.
 
 ## Shacl Validation
 
