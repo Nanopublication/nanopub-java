@@ -50,6 +50,8 @@ public class BindingContext implements Serializable {
     private final Map<IRI, Value> bindings = new LinkedHashMap<>();
     private final Map<String, String> prefixBases = new HashMap<>();
     private final Set<IRI> pinned = new HashSet<>();
+    // The bound positions in the order they were bound, for rollback(int).
+    private final ArrayList<IRI> journal = new ArrayList<>();
 
     private BindingContext(Template template, IRI nanopubUri, IRI assertionUri, Set<IRI> creators) {
         this.template = Objects.requireNonNull(template, "template");
@@ -197,7 +199,7 @@ public class BindingContext implements Serializable {
      */
     public MatchResult bind(Value templateValue, Value value) {
         MatchResult result = PlaceholderMatcher.of(template, templateValue).match(value, this);
-        if (result.isBindable() && templateValue instanceof IRI key) bindings.put(key, value);
+        if (result.isBindable() && templateValue instanceof IRI key && bindings.put(key, value) == null) journal.add(key);
         return result;
     }
 
@@ -212,7 +214,7 @@ public class BindingContext implements Serializable {
      * @param value         the value to bind
      */
     void pin(IRI templateValue, Value value) {
-        bindings.put(templateValue, value);
+        if (bindings.put(templateValue, value) == null) journal.add(templateValue);
         pinned.add(templateValue);
     }
 
@@ -252,6 +254,34 @@ public class BindingContext implements Serializable {
         bindings.clear();
         bindings.putAll(snapshot);
         pinned.retainAll(snapshot.keySet());
+        journal.clear();
+        journal.addAll(snapshot.keySet());
+    }
+
+    /**
+     * Marks the current bindings, to return to with {@link #rollback(int)}. Unlike
+     * {@link #snapshot()} this copies nothing, so it can be taken for every triple tried.
+     *
+     * @return the mark
+     */
+    public int mark() {
+        return journal.size();
+    }
+
+    /**
+     * Removes the bindings made since a mark. This is enough to return to the bindings as they
+     * were, since {@link #bind(Value, Value)} only adds bindings: it does not bind a position
+     * that is bound already to another value. A binding removed with {@link #unbind(IRI)} since
+     * the mark is not brought back; {@link #restore(Map)} is for that.
+     *
+     * @param mark the mark as {@link #mark()} returned it
+     */
+    public void rollback(int mark) {
+        while (journal.size() > mark) {
+            IRI key = journal.remove(journal.size() - 1);
+            bindings.remove(key);
+            pinned.remove(key);
+        }
     }
 
     /**

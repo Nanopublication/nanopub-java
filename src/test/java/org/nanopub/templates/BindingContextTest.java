@@ -255,4 +255,44 @@ class BindingContextTest {
         }
     }
 
+    @Test
+    void rollbackRemovesTheBindingsMadeSinceTheMark() throws Exception {
+        Template t = simpleTemplate();
+        IRI name = local("name");
+        BindingContext c = BindingContext.forNewNanopub(t, NS, CREATOR);
+        int start = c.mark();
+        c.bind(name, vf.createLiteral("Alice"));
+
+        int mark = c.mark();
+        c.bind(local("name__1"), vf.createLiteral("Bob"));
+        c.pin(local("name__2"), vf.createLiteral("Carol"));
+        // Binding a bound position to its value again, or failing to bind it to another, adds
+        // nothing to undo:
+        assertTrue(c.bind(name, vf.createLiteral("Alice")).isBindable());
+        assertFalse(c.bind(name, vf.createLiteral("Dave")).isBindable());
+        c.rollback(mark);
+        assertEquals(Map.of(NTEMPLATE.CREATOR_PLACEHOLDER, CREATOR, name, vf.createLiteral("Alice")), c.getBindings());
+        assertFalse(c.isBound(local("name__2")));
+
+        // The creator was bound before any mark could be taken, and stays:
+        c.rollback(start);
+        assertEquals(Map.of(NTEMPLATE.CREATOR_PLACEHOLDER, CREATOR), c.getBindings());
+    }
+
+    @Test
+    void rollbackWorksAfterRestore() throws Exception {
+        Template t = simpleTemplate();
+        IRI name = local("name");
+        BindingContext c = BindingContext.forNewNanopub(t, NS, null);
+        c.bind(name, vf.createLiteral("Alice"));
+        Map<IRI, Value> snapshot = c.snapshot();
+        c.bind(local("name__1"), vf.createLiteral("Bob"));
+        c.restore(snapshot);
+
+        int mark = c.mark();
+        c.bind(local("name__1"), vf.createLiteral("Carol"));
+        c.rollback(mark);
+        assertEquals(Map.of(name, vf.createLiteral("Alice")), c.getBindings());
+    }
+
 }

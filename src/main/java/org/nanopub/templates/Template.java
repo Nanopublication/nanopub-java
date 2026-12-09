@@ -1660,9 +1660,13 @@ public class Template implements Serializable {
         if (s.contains("~~~ARTIFACTCODE~~~")) {
             s = s.replace("~~~ARTIFACTCODE~~~", "~~ARTIFACTCODE~~");
         }
-        if (s.matches(".*__[0-9]+")) {
-            // TODO: Check that this double-underscore pattern isn't used otherwise:
-            s = s.replaceFirst("__[0-9]+$", "");
+        // Strip a "__N" repetition suffix. This runs for every value tried in a match, so no
+        // regular expression (String.matches compiles one on each call).
+        int u = s.lastIndexOf("__");
+        if (u >= 0 && u + 2 < s.length()) {
+            boolean digits = true;
+            for (int i = u + 2; i < s.length() && digits; i++) digits = Character.isDigit(s.charAt(i)) && s.charAt(i) < 128;
+            if (digits) s = s.substring(0, u);
         }
         if (s.equals(iri.stringValue())) return iri;
         return vf.createIRI(s);

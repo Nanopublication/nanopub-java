@@ -551,4 +551,19 @@ class TemplateTest {
         assertThrows(NullPointerException.class, () -> new Template(NP_URI, null));
     }
 
+    @Test
+    void onlyANumberAfterADoubleUnderscoreIsARepetitionSuffix() throws Exception {
+        TemplateBuilder b = new TemplateBuilder();
+        IRI name = b.placeholder("name", NTEMPLATE.LITERAL_PLACEHOLDER);
+        Template t = b.build();
+
+        assertEquals(name, t.getTemplateIri(local("name__12")));
+        // Only the last suffix is taken off:
+        assertEquals(local("name__1"), t.getTemplateIri(local("name__1__2")));
+        assertEquals(local("name_"), t.getTemplateIri(local("name___3")));
+        for (String kept : List.of("name", "name__", "name__x", "name__1x", "name_1", "name__\u0661")) {
+            assertEquals(local(kept), t.getTemplateIri(local(kept)), kept);
+        }
+    }
+
 }

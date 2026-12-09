@@ -444,4 +444,31 @@ class TemplateMatcherTest {
         assertEquals(1, m.getUnusedTriples().size());
     }
 
+    @Test
+    @Timeout(10)
+    void manyRepetitionsAreMatchedInGoodTime() throws Exception {
+        // Each repetition of the first statement goes past the triples left for the second
+        // one before it finds its own, so the bindings of a triple that does not fit have to
+        // be undone without copying all bindings made so far.
+        TemplateBuilder b = new TemplateBuilder();
+        IRI thing = b.declare("thing", NTEMPLATE.URI_PLACEHOLDER);
+        IRI value = b.declare("value", NTEMPLATE.URI_PLACEHOLDER);
+        IRI other = b.declare("other", NTEMPLATE.URI_PLACEHOLDER);
+        IRI seeAlso = b.declare("seeAlso", NTEMPLATE.URI_PLACEHOLDER);
+        b.statement(thing, PREDICATE, value, NTEMPLATE.REPEATABLE_STATEMENT);
+        b.statement(other, RDFS.SEEALSO, seeAlso, NTEMPLATE.REPEATABLE_STATEMENT);
+        Template t = b.build();
+        List<Statement> triples = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) {
+            triples.add(triple(ex("thing" + i), PREDICATE, ex("value" + i)));
+            triples.add(triple(ex("thing" + i), RDFS.SEEALSO, ex("other" + i)));
+        }
+
+        TemplateMatch m = new TemplateMatcher(t).match(triples, BindingContext.forNewNanopub(t, NS, CREATOR));
+        assertTrue(m.isComplete());
+        assertEquals(2000, m.getMatches().size());
+        assertEquals(List.of(), m.getUnusedTriples());
+        assertNotNull(m.getContext().get(local("value__999")));
+    }
+
 }
