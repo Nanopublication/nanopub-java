@@ -70,14 +70,14 @@ public class TemplateMatcher {
             int repetition = 0;
             while (true) {
                 Map<IRI, Statement> assigned = new LinkedHashMap<>();
-                Map<IRI, Value> bindingsBefore = context.snapshot();
-                List<Statement> availableBefore = new ArrayList<>(available);
+                int markBefore = context.mark();
                 // A match has to take at least one triple: a group whose members are all
                 // left out would otherwise match without anything to show for it, any
                 // number of times.
                 if (!assignMembers(statement, members, 0, repetition, available, context, assigned) || assigned.isEmpty()) {
-                    context.restore(bindingsBefore);
-                    available = availableBefore;
+                    // assignMembers leaves the available triples as they were when it fails,
+                    // and takes none when it succeeds with nothing assigned.
+                    context.rollback(markBefore);
                     break;
                 }
                 matches.add(new TemplateMatch.StatementMatch(statement, repetition, assigned));
@@ -100,7 +100,7 @@ public class TemplateMatcher {
         Value subject = getKey(positions[0], repetition);
         Value predicate = getKey(positions[1], repetition);
         Value object = getKey(positions[2], repetition);
-        Map<IRI, Value> bindingsBefore = context.snapshot();
+        int markBefore = context.mark();
         for (int i = 0; i < available.size(); i++) {
             Statement triple = available.get(i);
             // The predicate first: it is what most often tells a statement apart.
@@ -113,7 +113,7 @@ public class TemplateMatcher {
                 assigned.remove(member);
                 available.add(i, triple);
             }
-            context.restore(bindingsBefore);
+            context.rollback(markBefore);
         }
         // An optional member of a group that no triple can be given to is left out. Having
         // tried all triples first makes sure a member is only left out when it has to be.
