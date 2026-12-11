@@ -1,3 +1,25 @@
+## [1.104.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.103.0...nanopub-1.104.0) (2026-12-11)
+
+### Features
+
+* **templates:** let a literal placeholder take several datatypes ([73da118](https://github.com/Nanopublication/nanopub-java/commit/73da118bf1e3cf9faff44473d5117e895770c10b))
+
+### Bug Fixes
+
+* **cli:** print the lists of commands to standard output ([c0e9cc0](https://github.com/Nanopublication/nanopub-java/commit/c0e9cc053bd98297c977ad9f1ade1c2e42f3b547))
+
+### Documentation
+
+* **cli:** correct the new version step, and name the instance settings ([7f23b10](https://github.com/Nanopublication/nanopub-java/commit/7f23b105b07753d9b6d42cc44794f84284d5cc36)), closes [#257](https://github.com/Nanopublication/nanopub-java/issues/257)
+
+### Performance improvements
+
+* **templates:** undo trial bindings without copying them, and no regex in transform ([b3c00ee](https://github.com/Nanopublication/nanopub-java/commit/b3c00ee08030508e1d7d9533657bd6388336e39d))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([dc88f0e](https://github.com/Nanopublication/nanopub-java/commit/dc88f0e1892cb2cd2baae3fabfead9a6261a4151))
+
 ## [1.103.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.102.1...nanopub-1.103.0) (2026-12-07)
 
 ### Features
