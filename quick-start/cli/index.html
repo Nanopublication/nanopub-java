@@ -1,0 +1,1219 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Java client for Nanopublications">
+      
+      
+        <meta name="author" content="Ashley Caselli, Tobias Kuhn">
+      
+      
+        <link rel="canonical" href="https://nanopublication.github.io/nanopub-java/quick-start/cli/">
+      
+      
+        <link rel="prev" href="../java/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/nanopub-icon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>UNIX Command-Line (CLI) - nanopub-java</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="light-blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#unix-command-line-cli" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="nanopub-java" class="md-header__button md-logo" aria-label="nanopub-java" data-md-component="logo">
+      
+  <img src="../../assets/nanopub-icon.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            nanopub-java
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              UNIX Command-Line (CLI)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="light-blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="light-blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Nanopublication/nanopub-java" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Nanopublication/nanopub-java
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="nanopub-java" class="md-nav__button md-logo" aria-label="nanopub-java" data-md-component="logo">
+      
+  <img src="../../assets/nanopub-icon.svg" alt="logo">
+
+    </a>
+    nanopub-java
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Nanopublication/nanopub-java" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Nanopublication/nanopub-java
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../.." class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Home
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/what-are-nanopubs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What are Nanopublications?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup instructions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../java/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Java
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UNIX Command-Line (CLI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="unix-command-line-cli">UNIX Command-Line (CLI)</h1>
+<h1 id="java-command-line-interface">Java Command Line Interface</h1>
+<p>This is the documentation of the java cli of nanopub.java.</p>
+<h2 id="a-first-nanopublication">A First Nanopublication</h2>
+<p>This is one path from nothing to a published nanopublication that you find again. No RDF has to be
+written for it: a template says what the nanopublication looks like, and you give the values in
+JSON. The path uses the test instances of the network, which are there for trying things out. It
+assumes that <code>np</code> is installed, as the <a href="../../getting-started/setup/">setup instructions</a> describe.</p>
+<p><strong>1. A key.</strong> A nanopublication is signed with a key. Make one, unless <code>~/.nanopub/</code> has one
+already (the command does not overwrite a key):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>np mkkeys
+</code></pre></div>
+<p>This writes <code>~/.nanopub/id_rsa</code> and <code>~/.nanopub/id_rsa.pub</code>. Then say who signs with it, in the
+file <code>~/.nanopub/profile.yaml</code>, with your own ORCID iD:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">orcid_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://orcid.org/0000-0002-1825-0097</span>
+</code></pre></div>
+<p><strong>2. The values.</strong> The template used here is &ldquo;Commenting on something&rdquo;. <code>--params-of</code> lists the
+parameters a template has:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>np fill --params-of http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Template: Commenting on something
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>&lt;http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA&gt;
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>Parameters of the assertion:
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  param_thing  (required)
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>      The URL/URI of the thing you want to comment on
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>      Value: an IRI, or a name for a resource that gets its IRI within the nanopublication
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>  param_comment  (required)
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>      your comment
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>      Value: a text, which can be long
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>...
+</code></pre></div>
+<p>Write the template, a value for each of the two parameters, and yourself as the creator into a
+file <code>comment.json</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">&quot;template&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;http://purl.org/np/RA3gQDMnYbKCTiQeiUYJYBaH6HUhz8f3HIg71itlsZDgA&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">&quot;param_thing&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://example.org/my-first-thing&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">&quot;param_comment&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;This is my first comment.&quot;</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">&quot;creator&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://orcid.org/0000-0002-1825-0097&quot;</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">}</span>
+</code></pre></div>
+<p><strong>3. Fill, sign and publish.</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>np fill -o comment.trig comment.json
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>np sign comment.trig
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>np publish -u https://test.registry.knowledgepixels.com/ signed.comment.trig
+</code></pre></div>
+<p><code>fill</code> writes the nanopublication, <code>sign</code> writes the signed one to <code>signed.comment.trig</code>, and
+<code>publish</code> answers with <code>1 nanopub published at https://test.registry.knowledgepixels.com/</code>. The
+signed nanopublication has its final URI, which ends in a code that is calculated from its content.
+It is in the first line of the file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>@prefix this: &lt;https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM&gt; .
+</code></pre></div>
+<p><code>sign</code> and <code>publish</code> warn that the network does not know your key. On the test registry this
+changes nothing; <a href="#on-the-live-network">below</a> is what it means on the live network.</p>
+<p><strong>4. Get it back.</strong> Fetch the nanopublication from the registry by the code of its URI, and check
+it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>np get -u https://test.registry.knowledgepixels.com/ -o fetched.trig RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>np check fetched.trig
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>Summary: 1 trusty with signature;
+</code></pre></div>
+<p><strong>5. Find it.</strong> A query service loads what the registries have, and answers queries that are
+themselves published as nanopublications. This one lists the latest nanopublications of a user,
+here asked of the test query service, which has yours some seconds after it is published:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>NANOPUB_QUERY_INSTANCES=https://test.query.knowledgepixels.com/ \
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>  np query RA3MHN9nl1Erz9W-1HpyNp2CSJBQ2uS5vlSDLARla45w4/get-latest-nanopubs-by-user \
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>  -p user=https://orcid.org/0000-0002-1825-0097
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>&quot;np&quot;,&quot;label&quot;,&quot;date&quot;
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>&quot;https://w3id.org/np/RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM&quot;,&quot;Comment on: my-first-thing&quot;,&quot;2026-12-07T15:46:44.191+01:00&quot;
+</code></pre></div>
+<p><strong>6. A new version.</strong> A published nanopublication cannot be changed, but a new version can take
+its place. Have the request of the first version written to a file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>np fill --request-of signed.comment.trig -o next.json
+</code></pre></div>
+<p>In <code>next.json</code>, change the value of <code>param_comment</code>, and add the nanopublication that the new one
+supersedes, as its file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="w">  </span><span class="nt">&quot;supersede&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;signed.comment.trig&quot;</span><span class="p">,</span>
+</code></pre></div>
+<p>Then fill, sign and publish as before:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>np fill -o comment2.trig next.json
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>np sign comment2.trig
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>np publish -u https://test.registry.knowledgepixels.com/ signed.comment2.trig
+</code></pre></div>
+<p>The new nanopublication links to the first one with <code>npx:supersedes</code>, and the query of step 5 now
+lists it in place of the first one. The first one is still there: <code>np get</code> returns it as before.</p>
+<p><code>supersede</code> takes the URI of the first version too, but <code>np fill</code> then has to retrieve it, and the
+first version is on the test registry only. For the URI, name that registry with <code>-u</code>, and a
+registry that has the template as well, as <a href="#filling-a-template">Filling a Template</a> describes.</p>
+<h3 id="on-the-live-network">On the live network</h3>
+<p>Without <code>-u</code> and <code>NANOPUB_QUERY_INSTANCES</code>, the same commands use the live network. Two things
+differ there:</p>
+<ul>
+<li><strong>Nothing can be deleted.</strong> The registries copy from each other and keep what they have. A new
+  version or a retraction is a further nanopublication that marks an earlier one as outdated; it
+  does not take it away. So try on the test registry first, and publish nothing that should not
+  stay public.</li>
+<li><strong>The key has to be introduced and approved.</strong> A nanopublication counts as yours only once an
+  introduction declares your key for your ORCID iD, and somebody the network already trusts has
+  approved it. Until then it is published and valid, but shows as coming from an unapproved agent.
+  See <a href="#checking-the-key-against-the-network">Checking the key against the network</a>; with
+  <code>--strict</code>, <code>sign</code> and <code>publish</code> refuse a key the network does not know.</li>
+</ul>
+<p>The other sections describe the commands used here in full, in particular
+<a href="#filling-a-template">Filling a Template</a>.</p>
+<h2 id="available-commands">Available Commands</h2>
+<p>You can get the list of commands by typing:</p>
+<p><code>np help</code></p>
+<p>In the following list you can see the short command first, followed by the classname
+implementing that command.</p>
+<ul>
+<li>check / CheckNanopub</li>
+<li>check-template / CheckTemplateCompliance</li>
+<li>fill / FillTemplate</li>
+<li>get / GetNanopub</li>
+<li>publish / PublishNanopub</li>
+<li>sign / SignNanopub</li>
+<li>mktrusty / MakeTrustyNanopub</li>
+<li>fix / FixTrustyNanopub</li>
+<li>status / NanopubStatus</li>
+<li>server / GetServerInfo</li>
+<li>mkindex / MakeIndex</li>
+<li>mkkeys / MakeKeys</li>
+<li>html / Nanopub2Html</li>
+<li>now / TimestampNow</li>
+<li>op / Run</li>
+<li>setting / ShowSetting</li>
+<li>query / RunQuery</li>
+<li>udtime / TimestampUpdater</li>
+<li>strip / StripDown</li>
+<li>shacl / ShaclValidator</li>
+<li>rocrate / RoCrateImporter</li>
+</ul>
+<p>Some commands are grouped as subcommands of the <code>op</code> command. You can list those by running:
+<code>np op help</code></p>
+<ul>
+<li>filter / Filter</li>
+<li>extract / Extract</li>
+<li>gml / Gml</li>
+<li>fingerprint / Fingerprint</li>
+<li>topic / Topic</li>
+<li>reuse / Reuse</li>
+<li>count / Count</li>
+<li>decontext / Decontextualize</li>
+<li>union / Union</li>
+<li>ireuse / IndexReuse</li>
+<li>exportjson / ExportJson</li>
+<li>namespaces / Namespaces</li>
+<li>aggregate / Aggregate</li>
+<li>import / Import</li>
+<li>create / Create</li>
+<li>build / Build</li>
+<li>tar / Tar</li>
+</ul>
+<p>To get the usage of a command and its options, give it <code>--help</code>. E.g.</p>
+<p><code>np check --help</code></p>
+<p>will output:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>Usage: np check [options] input-nanopubs
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>  Options:
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    --help
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>      Show this usage text and exit
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>    -n, --network
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>      Also check against the network: a new version against the one it
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>      supersedes, the template links, and governance by a space
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>      Default: false
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    -s
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>      Load nanopubs from given SPARQL endpoint
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>    -v
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>      Verbose
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>      Default: false
+</code></pre></div>
+<p>This works for the subcommands of <code>op</code> too, as in <code>np op filter --help</code>. The usage text goes to
+standard output, and the exit status is 0. The same holds for the lists of commands that
+<code>np help</code>, <code>np --help</code>, <code>np op help</code> and <code>np op --help</code> print.</p>
+<h2 id="log-output">Log Output</h2>
+<p>A command writes its results to standard output, and its warnings and errors to standard error.
+Log lines about what it is doing, such as the number of registries it uses, are not shown. To see
+them, set the environment variable <code>NANOPUB_LOG_LEVEL</code> to <code>info</code> or <code>debug</code>:</p>
+<p><code>NANOPUB_LOG_LEVEL=info np get RA...</code></p>
+<p>The other levels are <code>trace</code>, <code>warn</code> (the default), <code>error</code> and <code>off</code>.</p>
+<h2 id="keys-and-profile">Keys and Profile</h2>
+<p>Some commands use the keys in <code>~/.nanopub/</code>. To generate the key pair use:</p>
+<p><code>np mkkeys</code></p>
+<p>The command <code>sign</code> takes a profile file in yaml format:</p>
+<h4 id="profileyaml">profile.yaml</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">orcid_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://orcid.org/0009-0008-3635-347X</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">public_key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/Users/name/.nanopub/id_rsa.pub</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nt">private_key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/Users/name/.nanopub/id_rsa</span>
+</code></pre></div>
+<h3 id="checking-the-key-against-the-network">Checking the key against the network</h3>
+<p>Signing with a key that no introduction declares for your ORCID produces a nanopublication that is
+cryptographically valid and publishes normally, but that nobody can attribute to you: the registry
+has nothing tying the key to the person, so it shows up under an unapproved agent. A nanopublication
+cannot be edited afterwards, so the only remedy is publishing it again under a declared key and
+retracting the first.</p>
+<p><code>sign</code> and <code>publish</code> therefore ask the network about the key first, and warn:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>WARNING: https://orcid.org/0000-... is introduced on the network, but by a different key than the
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>one about to sign. Nanopublications signed with this key cannot be attributed, and will show as
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>coming from an unapproved agent. Publish an introduction declaring this key, or sign with the
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>declared one.
+</code></pre></div>
+<p>An introduction counts only when it is signed by one of the keys it declares. The first
+introduction of a signer is signed with the key it declares; one adding a further key is signed with
+a key the signer already has, and restates that key alongside the new one. An introduction that
+anyone could have published for somebody else declares no key it is signed with, so it establishes
+nothing and the warning still comes.</p>
+<h4 id="-strict"><code>--strict</code></h4>
+<p>Refuse rather than warn:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>np<span class="w"> </span>sign<span class="w"> </span>--strict<span class="w"> </span>nanopub.trig
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>np<span class="w"> </span>publish<span class="w"> </span>--strict<span class="w"> </span>signed.nanopub.trig
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th><code>--strict</code></th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sign</code></td>
+<td>Signs nothing, and exits with an error naming the problem</td>
+<td>Warns on stderr and signs anyway</td>
+</tr>
+<tr>
+<td><code>publish</code></td>
+<td>Leaves the offending nanopublication unpublished, and carries on with the rest</td>
+<td>Warns and publishes anyway</td>
+</tr>
+</tbody>
+</table>
+<p>On <code>publish</code> the flag is not new: it already refused nanopublications that fail verification, and it
+now covers the signing-key check as well.</p>
+<p>The check reads the network, so it fails open: when the query service cannot be reached, nothing is
+reported and signing goes ahead. <code>--strict</code> does not turn an unreachable service into a refusal, on
+the grounds that a check which could not be made is not evidence of a problem.</p>
+<h2 id="checking-against-the-network">Checking against the Network</h2>
+<p><code>np check --network my-nanopub.trig</code></p>
+<p>Some mistakes leave a nanopublication valid, so that it signs and publishes, and still keep it
+from doing what it is meant to do. They only show against other nanopublications. With
+<code>--network</code> (or <code>-n</code>), <code>np check</code> also looks for these:</p>
+<ul>
+<li><strong>A new version that gives its resource a new IRI.</strong> A nanopublication that supersedes another
+  has to introduce the same resources again, under the same IRIs. Written with the prefix of the
+  new nanopublication, an IRI changes with the trusty URI, and each version introduces a resource
+  of its own. Write the IRI of the earlier version in full, in the assertion and with
+  <code>npx:introduces</code>. For a query this is a note, as a query is specific to its version; it should
+  then be declared with <code>npx:embeds</code>. It is a note too for a nanopublication that introduces its
+  own assertion, as a template in the old shape does.</li>
+<li><strong>A template link of the wrong kind.</strong> <code>nt:wasCreatedFromTemplate</code> has to name an assertion
+  template, <code>nt:wasCreatedFromProvenanceTemplate</code> a provenance template, and
+  <code>nt:wasCreatedFromPubinfoTemplate</code> a publication info template.</li>
+<li><strong>A new version signed with another key.</strong> A nanopublication takes the place of the one it
+  supersedes only if it is signed with the same key, unless a space governs it.</li>
+<li><strong>Governance without effect.</strong> A definition that names a space with <code>gen:governedBy</code> is governed
+  by it only if the space maintains what the definition is a version of (<code>dct:isVersionOf</code>), and
+  the nanopublication declares the definition with <code>npx:embeds</code>.</li>
+</ul>
+<p>The first three are errors, the last is a note:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>CHECK AGAINST THE NETWORK FAILED: https://w3id.org/np/RA...
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>- ERROR: The superseded nanopublication &lt;https://w3id.org/np/RA...&gt; introduces &lt;.../thing&gt;, and this version introduces &lt;.../thing&gt; instead, which is another resource. ...
+</code></pre></div>
+<p>The exit status is 1 if there is an error. What could not be checked, because a nanopublication
+could not be retrieved or no query service answered, is a note and never an error. A
+nanopublication that is not signed yet is checked too, apart from its key.</p>
+<p>Whether a nanopublication is what its templates describe is another check: <code>np check-template</code>.</p>
+<h2 id="template-compliance">Template Compliance</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>Usage: np check-template [options] input-nanopubs
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>  Options:
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>    --help
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>      Show this usage text and exit
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>    -t
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>      File with a template nanopub to use instead of retrieving it; can be
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>      given several times
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>    -v
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>      Verbose: also show the templates checked against
+</code></pre></div>
+<p>The command checks whether nanopublications are what filling in the templates they name would
+give. A nanopublication names its templates in its publication info, with
+<code>nt:wasCreatedFromTemplate</code> for the assertion, <code>nt:wasCreatedFromProvenanceTemplate</code> for the
+provenance, and <code>nt:wasCreatedFromPubinfoTemplate</code> for the publication info. The files can hold
+one or several nanopublications, signed or not, so the check can be made before signing and
+publishing.</p>
+<p>For each nanopublication the command prints <code>COMPLIES</code> or <code>DOES NOT COMPLY</code>, followed by its
+findings:</p>
+<ul>
+<li>An <strong>error</strong> is a statement of a template that is not optional and has no triples, a triple of
+  the assertion or the provenance that belongs to no statement, a value that breaks a constraint
+  of its placeholder, a template that cannot be retrieved or is for another graph, or a type the
+  assertion template sets that the nanopublication lacks.</li>
+<li>A <strong>warning</strong> does not keep the nanopublication from complying: a triple of the publication
+  info that no template has a statement for, a graph that no template is named for (it is not
+  checked), an introduced or embedded resource that the publication info does not declare, or a
+  value under a name the nanopublication keeps for one of its own parts, such as <code>assertion</code>.</li>
+</ul>
+<p>The exit status is 1 if a nanopublication has an error or a file cannot be read.</p>
+<p>The templates are retrieved from the nanopublication network, at exactly the versions named. To
+check against a template that is not published yet, give its file with <code>-t</code>:</p>
+<p><code>np check-template -t my-template-signed.trig my-nanopub.trig</code></p>
+<h2 id="filling-a-template">Filling a Template</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>Usage: np fill [options] requests
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>  Options:
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>    --help
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>      Show this usage text and exit
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>    --params-of
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>      Print the parameters of a template instead of filling one, and a request
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>      to fill in: the URI of the template, or a file that holds it
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a>    --profile
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a>      Profile file for the creator IRI if neither -c nor the request gives
+<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a>      one, defaults to ~/.nanopub/profile.yaml
+<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a>    --request-of
+<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a>      Print the request of an existing nanopub instead of filling one: its
+<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a>      URI, or a file that holds it
+<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a>    -c
+<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a>      The IRI of the creator, typically an ORCID IRI; overrides the one of the
+<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a>      request
+<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a>    -o
+<a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a>      Output file; standard output if not given
+<a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a>    -t
+<a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a>      File with nanopubs to use instead of retrieving them: a template that is
+<a id="__codelineno-20-21" name="__codelineno-20-21" href="#__codelineno-20-21"></a>      not published yet, or the nanopub named by supersede, override or
+<a id="__codelineno-20-22" name="__codelineno-20-22" href="#__codelineno-20-22"></a>      derive; can be given several times
+<a id="__codelineno-20-23" name="__codelineno-20-23" href="#__codelineno-20-23"></a>    -u
+<a id="__codelineno-20-24" name="__codelineno-20-24" href="#__codelineno-20-24"></a>      Registry URL to retrieve templates and other nanopubs from, instead of
+<a id="__codelineno-20-25" name="__codelineno-20-25" href="#__codelineno-20-25"></a>      the default registries; can be given several times
+</code></pre></div>
+<p>The command makes a nanopublication from templates and the values of their placeholders, as the
+publishing form of Nanodash does. The nanopublication is not signed: sign and publish it with
+<code>np sign</code> and <code>np publish</code>.</p>
+<p>A request has the parameters of a link to the publishing form of Nanodash. It is given as such a
+link or its query string, or as a JSON object with the parameters as its members, or as the name
+of a file that holds one of these:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>np fill -o my-query.trig request.json
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>np fill &#39;https://nanodash.example.org/publish?template=https://w3id.org/np/RA...&amp;param_name=Example&#39;
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span><span class="nt">&quot;template&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span><span class="nt">&quot;param_query&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;get-things&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="nt">&quot;param_title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Get things&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">  </span><span class="nt">&quot;param_description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Returns three things.&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">  </span><span class="nt">&quot;param_endpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://w3id.org/np/l/nanopub-query-1.1/repo/full&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span><span class="nt">&quot;param_license&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;http://www.apache.org/licenses/LICENSE-2.0&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">  </span><span class="nt">&quot;param_sparql&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;select * where { ?s ?p ?o } limit 3&quot;</span><span class="p">,</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">  </span><span class="nt">&quot;creator&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://orcid.org/0000-0000-0000-0000&quot;</span>
+<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>template</code></td>
+<td>The template of the assertion: one of its versions, or its version-independent IRI, for its latest version. See <a href="#which-version-of-a-template-is-used">below</a>.</td>
+</tr>
+<tr>
+<td><code>template-version</code></td>
+<td><code>latest</code> to use the latest version of the assertion template in place of the version that <code>template</code> names.</td>
+</tr>
+<tr>
+<td><code>param_&lt;name&gt;</code></td>
+<td>The value of the placeholder of that name. A placeholder that has a value of its own in each repetition of a statement takes <code>param_&lt;name&gt;</code> for the first, <code>param_&lt;name&gt;__1</code> for the second, and so on. An empty value keeps the default value of the template from being taken.</td>
+</tr>
+<tr>
+<td><code>param_&lt;name&gt;__lang</code></td>
+<td>The language tag of the value, where the placeholder leaves the language open.</td>
+</tr>
+<tr>
+<td><code>param_&lt;name&gt;__datatype</code></td>
+<td>The datatype of the value, as a full IRI or as <code>xsd:…</code>, where the placeholder lists several (<code>nt:hasDatatype</code> given more than once) and takes a literal of any of them. Without it, the value gets <code>xsd:string</code> if that is among them, and otherwise the first of them in the order of their IRIs.</td>
+</tr>
+<tr>
+<td><code>param_&lt;name&gt;__label</code></td>
+<td>The label of the value, where the value is an IRI: what the IRI is called where it comes from, such as the title of a work. See below.</td>
+</tr>
+<tr>
+<td><code>prtemplate</code>, <code>prparam_&lt;name&gt;</code></td>
+<td>The template of the provenance and the values for it. Without one, the default provenance template of the assertion template is used, or else &ldquo;Attributed to myself/others&rdquo;.</td>
+</tr>
+<tr>
+<td><code>pitemplate1</code>, <code>piparam1_&lt;name&gt;</code></td>
+<td>A template of the publication info and the values for it; further ones with 2, 3 and so on. The templates for the creator and the license (CC BY 4.0 unless a value is given) are used in any case, as are those the assertion template requires.</td>
+</tr>
+<tr>
+<td><code>supersede</code></td>
+<td>The nanopublication the new one is a new version of: its URI, or a file that holds it. It is linked with <code>npx:supersedes</code>, and the resources it introduces and its root definition are kept.</td>
+</tr>
+<tr>
+<td><code>override</code></td>
+<td>The nanopublication the new one is another definition of, given in the same way. It is linked with <code>prov:wasDerivedFrom</code>, and the resources it introduces and its root definition are kept.</td>
+</tr>
+<tr>
+<td><code>derive</code></td>
+<td>The nanopublication the new one is derived from, given in the same way. It is linked with <code>prov:wasDerivedFrom</code>; nothing is kept.</td>
+</tr>
+<tr>
+<td><code>target-namespace</code></td>
+<td>The namespace the nanopublication gets its URI in, instead of <code>https://w3id.org/np/</code>.</td>
+</tr>
+<tr>
+<td><code>creator</code>, <code>creator-name</code></td>
+<td>The creator, whom a form takes from the person logged in. Without one, the <code>orcid_id</code> of the profile is taken.</td>
+</tr>
+<tr>
+<td><code>space</code>, <code>namespace</code></td>
+<td>What <code>~~SPACE~~</code> and <code>~~NAMESPACE~~</code> stand for in the prefixes of a template, which a form takes from the page it is opened on.</td>
+</tr>
+</tbody>
+</table>
+<p>The value of a placeholder is written as it would be typed into the form: an IRI in full, a name
+that is minted within the nanopublication or put after the prefix of the placeholder, or the text
+of a literal.</p>
+<p>To see which parameters a template takes, have them printed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>np fill --params-of https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>Template: Defining a grlc query
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>&lt;https://w3id.org/np/RAEFAt-QcFK0ZhqfvlsmS10BnzGJA0xwOICZXkO-ai87k&gt;
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>Parameters of the assertion:
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>  param_query  (required)
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a>      short ID for query, used as URI suffix
+<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>      Value: a name for a resource, which gets its IRI within the nanopublication
+<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>  param_title  (required)
+<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a>      title of the query
+<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>      Value: a text
+<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>  ...
+<a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a>  param_endpoint  (optional; default: https://w3id.org/np/l/nanopub-query-1.1/repo/full)
+<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>      endpoint URL
+<a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a>      Value: an IRI
+<a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a>  ...
+</code></pre></div>
+<p>For each placeholder that takes a value, this gives the name of the parameter, whether a value
+has to be given, the default value, the label of the placeholder, and what the text of a value
+stands for. A parameter is required if its placeholder stands in a statement that is not optional
+and has no default value. A parameter of a statement that can be repeated takes further values as
+<code>param_&lt;name&gt;__1</code>, <code>param_&lt;name&gt;__2</code> and so on. For a placeholder whose value is chosen from a
+list, the values are listed with their labels. The parameters of the templates that are used
+along with the template follow: those of its provenance template, and those of the publication
+info templates that every nanopublication gets.</p>
+<p>At the end comes a request to fill in: a JSON object with the template and its parameters, each
+with its default value or else an empty text. With <code>-o</code>, the request is written to that file
+instead:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>np fill --params-of https://w3id.org/np/RA... -o request.json
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a># give the values in request.json
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>np fill -o my-nanopub.trig request.json
+</code></pre></div>
+<p>A parameter that is left empty has no value. The template can also be given as a file, for
+one that is not published yet; a template for the provenance or the publication info is described
+without a request to fill in.</p>
+<p>The label of a nanopublication is made from the label pattern of its template, such as
+<code>${argument} opposes ${claim}</code>. The value of a placeholder that is an IRI stands there with its
+label, if the template or the request gives one, and otherwise with the last part of the IRI.
+<code>param_&lt;name&gt;__label</code> gives the label for the value of <code>param_&lt;name&gt;</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">{</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span><span class="nt">&quot;param_claim&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://w3id.org/np/RA.../claim&quot;</span><span class="p">,</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">  </span><span class="nt">&quot;param_claim__label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Cats are mammals&quot;</span>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="p">}</span>
+</code></pre></div>
+<p>Where the placeholder is one whose value a form looks up at a source the template names (a guided
+choice), the publication info also states the label with <code>nt:hasLabelFromApi</code>, as the form does
+with the label it found there. The command itself looks no labels up. A request printed with
+<code>--request-of</code> has the labels that the nanopublication states in this way.</p>
+<p>Unlike the form, the command reads no values from the nanopublication named by <code>supersede</code>,
+<code>override</code> or <code>derive</code>: all values have to be given. Parameters that would have the form read
+values from elsewhere, such as <code>use</code>, are refused.</p>
+<p>To make a new version of a nanopublication, have its request printed, change it, and add the
+<code>supersede</code> parameter:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>np fill --request-of https://w3id.org/np/RA... &gt; request.json
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a># change values in request.json, and add:  &quot;supersede&quot;: &quot;https://w3id.org/np/RA...&quot;
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>np fill -o new-version.trig request.json
+</code></pre></div>
+<p>The request is read out of the way the nanopublication matches its templates. It has the
+templates the nanopublication names, the values of their placeholders, and its creator, but not
+a link the nanopublication itself has to an earlier version, nor what a publication info template
+marked as transient gives, which is about that nanopublication alone. A template for statements
+written by hand gets only what the other templates leave, and nothing of what a fill writes by
+itself, such as the creation time.</p>
+<p>A nanopublication that does not comply with its templates has no request; the command then
+lists what <code>np check-template</code> finds. Warnings are printed to standard error: those of that
+check, which can point to content the templates say nothing about and which is therefore not in
+the request, and the problems of the request if it cannot be filled as a new version as it is.</p>
+<p>Nothing is written if something is wrong with a request. The command then lists all it found,
+and the exit status is 1:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>CANNOT FILL: request.json
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>- The statement st1 of the assertion template lacks a value for &#39;param_title&#39; (title of the query)
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>- No placeholder of the assertion template answers to &#39;param_titel&#39;; its placeholders are: description, endpoint, license, query, sparql, title
+</code></pre></div>
+<h3 id="which-version-of-a-template-is-used">Which version of a template is used</h3>
+<p>A template is named by one of its versions, or by its version-independent IRI:</p>
+<ul>
+<li><strong>A version</strong> is named by the IRI of its template node (<code>https://w3id.org/np/RA.../template</code>),
+  or by the URI of its nanopublication. The template is used at exactly that version, also if
+  there is a later one.</li>
+<li><strong>The version-independent IRI</strong> is what the versions of a template say they are versions of
+  (<code>dct:isVersionOf</code> on the template node). The template is used at its latest version. That is
+  the version the publishing form of Nanodash moves to: the latest one by a member of the space
+  that governs the template (<code>gen:governedBy</code>), or else the last one in the chain of versions
+  that supersede each other.</li>
+</ul>
+<p>This holds for <code>template</code>, <code>prtemplate</code> and <code>pitemplate1</code>, <code>pitemplate2</code> and so on. For the
+assertion template, <code>"template-version": "latest"</code> gives the latest version also where <code>template</code>
+names a version.</p>
+<p>The nanopublication names the versions it was made from (<code>nt:wasCreatedFromTemplate</code>,
+<code>nt:wasCreatedFromProvenanceTemplate</code>, <code>nt:wasCreatedFromPubinfoTemplate</code>). Where the command
+looked up the latest version, it also prints to standard error which one it used:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>Template &lt;https://w3id.org/np/RApQ.../templateKind&gt;: its latest version is used, &lt;https://w3id.org/np/RAuU.../template&gt;
+</code></pre></div>
+<p><code>np fill --params-of</code> describes the latest version in the same way if it is given a
+version-independent IRI, and keeps that IRI in the request to fill in.</p>
+<p>The latest version is looked up at the query services of the network, starting from the version
+in the nanopublication that the IRI is in. This has three consequences:</p>
+<ul>
+<li>A version-independent IRI has to have the artifact code of the nanopublication of one of the
+  versions, as in <code>https://w3id.org/np/RA.../templateKind</code>. One without an artifact code is
+  refused: name a version instead, with <code>template-version</code> if it is the assertion template.</li>
+<li>If the lookup fails, because the query services cannot be reached or a version along the way
+  cannot be retrieved, nothing is made. No other version is used in its place.</li>
+<li>A version that the query services know nothing later for is the latest one. This is also so
+  for a template that they do not know at all, such as one given with <code>-t</code>.</li>
+</ul>
+<p>An IRI that is neither a version nor the version-independent IRI of the template in its
+nanopublication is refused.</p>
+<p>The environment variable <code>NANOPUB_QUERY_INSTANCES</code> sets the query services that are asked: a
+list of URLs separated by spaces.</p>
+<h3 id="where-the-nanopublications-come-from">Where the nanopublications come from</h3>
+<p>The templates are retrieved from the nanopublication network. To use a template that is not
+published yet, give its file with <code>-t</code>.</p>
+<p>The nanopublication named by <code>supersede</code>, <code>override</code> or <code>derive</code> is retrieved too, so by its URI
+it is only found if it is published on the registries that are asked. For one that is signed but
+not published yet, give the signed file: as the value of the parameter, or with <code>-t</code> and the URI
+as the value. A file name is taken from the directory the command is run in.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a># in request.json:  &quot;supersede&quot;: &quot;first-version.signed.trig&quot;
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>np fill -o new-version.trig request.json
+</code></pre></div>
+<p>For a nanopublication that is on other registries than the default ones, such as a test registry,
+name the registries with <code>-u</code>. They are asked in place of the default ones, also for the
+templates, so name a registry that has the templates as well:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>np fill -u https://test.registry.knowledgepixels.com/ -u https://registry.knowledgepixels.com/ request.json
+</code></pre></div>
+<p><code>np get</code> takes <code>-u</code> in the same way, and <code>np publish</code> takes it for the registry to publish to. The
+environment variable <code>NANOPUB_REGISTRY_INSTANCES</code> sets the registries for all commands: a list of
+URLs separated by spaces, which replaces the default registries.</p>
+<p><code>NANOPUB_QUERY_INSTANCES</code> does the same for the query services that <code>np query</code> asks, as in step 5
+of <a href="#a-first-nanopublication">A First Nanopublication</a>. Code that uses the library can set both
+as system properties instead, <code>nanopub.registry.instances</code> and <code>nanopub.query.instances</code>, which
+take precedence over the environment variables.</p>
+<h2 id="shacl-validation">Shacl Validation</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>Usage: java -jar nanopub.jar shacl [options]
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>  Options:
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>  * -n
+<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a>      nanopub-to-be-validated
+<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>  * -s
+<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>      SHACL shape file
+</code></pre></div>
+<p>The command takes two files in the .trig format, the nanopublication and the SHACL <em>specification</em> or
+<em>shape</em> file. This shape-file corresponds to the profile in handle-based FDOs. </p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 2025 <a target="_blank" rel="noopener" href="https://knowledgepixels.com/">Knowledge Pixels</a>
+    </div>
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/Nanopublication/nanopub-java" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://hub.docker.com/r/nanopub/nanopub-java" target="_blank" rel="noopener" title="hub.docker.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M349.9 236.3h-66.1v-59.4h66.1zm0-204.3h-66.1v60.7h66.1zm78.2 144.8H362v59.4h66.1zm-156.3-72.1h-66.1v60.1h66.1zm78.1 0h-66.1v60.1h66.1zm276.8 100c-14.4-9.7-47.6-13.2-73.1-8.4-3.3-24-16.7-44.9-41.1-63.7l-14-9.3-9.3 14c-18.4 27.8-23.4 73.6-3.7 103.8-8.7 4.7-25.8 11.1-48.4 10.7H2.4c-8.7 50.8 5.8 116.8 44 162.1 37.1 43.9 92.7 66.2 165.4 66.2 157.4 0 273.9-72.5 328.4-204.2 21.4.4 67.6.1 91.3-45.2 1.5-2.5 6.6-13.2 8.5-17.1zm-511.1-27.9h-66v59.4h66.1v-59.4zm78.1 0h-66.1v59.4h66.1zm78.1 0h-66.1v59.4h66.1zm-78.1-72.1h-66.1v60.1h66.1z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.annotate", "content.code.copy", "navigation.indexes", "navigation.sections", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
