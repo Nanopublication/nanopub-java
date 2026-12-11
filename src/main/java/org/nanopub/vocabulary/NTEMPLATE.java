@@ -200,7 +200,9 @@ public class NTEMPLATE {
     public static final IRI POSSIBLE_LANGUAGE_TAG = VocabUtils.createIRI(NAMESPACE, "possibleLanguageTag");
 
     /**
-     * Predicate indicating a datatype for a literal placeholder.
+     * Predicate indicating a datatype for a literal placeholder. A literal placeholder can
+     * give several, and then takes a literal of any of them (a date placeholder gives the
+     * precisions it takes in the same way).
      */
     public static final IRI HAS_DATATYPE = VocabUtils.createIRI(NAMESPACE, "hasDatatype");
 

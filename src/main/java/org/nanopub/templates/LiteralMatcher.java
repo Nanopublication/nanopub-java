@@ -5,6 +5,7 @@ import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.datatypes.XMLDatatypeUtil;
 import org.eclipse.rdf4j.model.util.Literals;
+import org.eclipse.rdf4j.model.vocabulary.RDF;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.nanopub.extra.services.SparqlSyntax;
 
@@ -16,9 +17,10 @@ import java.util.List;
  * <p>
  * Any literal that matches the regular expression of the placeholder can be bound, and for a
  * placeholder that leaves the language open, any literal with one of the language tags it
- * allows. A datatype or language tag other than the declared one, and a lexical form that is
- * not valid for the datatype, are reported: such a value can be read, but filling in the
- * template would not have produced it.
+ * allows. A placeholder that lists several datatypes takes a literal of any of them. A
+ * datatype or language tag other than the declared ones, and a lexical form that is not valid
+ * for the datatype, are reported: such a value can be read, but filling in the template would
+ * not have produced it.
  */
 final class LiteralMatcher extends PlaceholderMatcher {
 
@@ -62,13 +64,16 @@ final class LiteralMatcher extends PlaceholderMatcher {
         } else if (tag != null) {
             violations.add(reported(value, Violation.Kind.LANGUAGE_TAG, "The value of '" + getFieldLabel() + "' has the language tag '" + tag + "', but none is declared for it"));
         } else {
-            IRI expectedDatatype = declaredDatatype != null ? declaredDatatype : XSD.STRING;
-            if (!expectedDatatype.equals(literal.getDatatype())) {
+            List<IRI> allowed = getAllowedDatatypes();
+            if (!allowed.contains(literal.getDatatype())) {
                 violations.add(reported(value, Violation.Kind.DATATYPE, "The value of '" + getFieldLabel() + "' is of type "
-                        + getDatatypeLabel(literal.getDatatype()) + " instead of " + getDatatypeLabel(expectedDatatype)));
+                        + getDatatypeLabel(literal.getDatatype()) + " instead of " + describeDatatypes(allowed)));
             }
         }
-        IRI datatype = (declaredDatatype != null && tag == null) ? declaredDatatype : literal.getDatatype();
+        // A lexical form is checked against the datatype filling in would have given it: its own,
+        // if the placeholder takes it, and otherwise the declared one.
+        IRI datatype = (declaredDatatype != null && tag == null && !getAllowedDatatypes().contains(literal.getDatatype()))
+                ? declaredDatatype : literal.getDatatype();
         if (XMLDatatypeUtil.isBuiltInDatatype(datatype) && !XMLDatatypeUtil.isValidValue(text, datatype)) {
             violations.add(reported(value, Violation.Kind.ILL_TYPED, "Value '" + text + "' of '" + getFieldLabel() + "' is not a valid " + getDatatypeLabel(datatype)));
         }
@@ -99,6 +104,15 @@ final class LiteralMatcher extends PlaceholderMatcher {
         }
         if (declaredTag != null) return vf.createLiteral(text, declaredTag);
         IRI datatype = template.getDatatype(key);
+        if (raw.datatype() != null) {
+            IRI chosen = expandDatatype(raw.datatype());
+            if (!getAllowedDatatypes().contains(chosen)) {
+                throw new InvalidRawValueException(Violation.Kind.DATATYPE, template.isDatatypeSelectable(key)
+                        ? "'" + raw.datatype() + "' is not among the datatypes of '" + getFieldLabel() + "': " + describeDatatypes(getAllowedDatatypes())
+                        : "No datatype can be chosen for '" + getFieldLabel() + "'");
+            }
+            datatype = chosen;
+        }
         if (datatype != null) return vf.createLiteral(text, datatype);
         return vf.createLiteral(text);
     }
@@ -108,7 +122,31 @@ final class LiteralMatcher extends PlaceholderMatcher {
         if (!(value instanceof Literal literal)) return new RawValue(value.stringValue());
         String tag = null;
         if (template.isLanguageTagSelectable(key)) tag = literal.getLanguage().map(Literals::normalizeLanguageTag).orElse(null);
-        return new RawValue(literal.getLabel(), tag);
+        // The datatype is given for a placeholder that offers a choice, so that filling in
+        // gives the literal again.
+        String datatype = null;
+        if (template.isDatatypeSelectable(key) && !literal.getLanguage().isPresent()) datatype = literal.getDatatype().stringValue();
+        return new RawValue(literal.getLabel(), tag, datatype);
+    }
+
+    // The datatypes a literal without language tag can have: those the placeholder lists, the
+    // declared one, or xsd:string if none is declared.
+    private List<IRI> getAllowedDatatypes() {
+        List<IRI> possible = template.getPossibleDatatypes(key);
+        if (possible != null) return possible;
+        IRI declared = template.getDatatype(key);
+        return List.of(declared != null ? declared : XSD.STRING);
+    }
+
+    private static String describeDatatypes(List<IRI> datatypes) {
+        if (datatypes.size() == 1) return getDatatypeLabel(datatypes.get(0));
+        return "one of " + String.join(", ", datatypes.stream().map(PlaceholderMatcher::getDatatypeLabel).toList());
+    }
+
+    private static IRI expandDatatype(String datatype) {
+        if (datatype.startsWith("xsd:")) return vf.createIRI(XSD.NAMESPACE, datatype.substring(4));
+        if (datatype.startsWith("rdf:")) return vf.createIRI(RDF.NAMESPACE, datatype.substring(4));
+        return vf.createIRI(datatype);
     }
 
 }

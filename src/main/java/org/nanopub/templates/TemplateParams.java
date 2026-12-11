@@ -169,7 +169,14 @@ public final class TemplateParams {
             kind = DatePrecision.describe(precisions.isEmpty() ? DatePrecision.ALL : precisions) + ", such as 2026, 2026-11, 2026-11-19 or 2026-11-19T12:00:00Z";
         } else if (template.isLiteralPlaceholder(iri)) {
             kind = template.isSparqlPlaceholder(iri) ? "a SPARQL query" : template.isLongLiteralPlaceholder(iri) ? "a text, which can be long" : "a text";
-            if (template.getDatatype(iri) != null) kind = "a literal of the datatype " + PlaceholderMatcher.getDatatypeLabel(template.getDatatype(iri));
+            if (template.isDatatypeSelectable(iri)) {
+                List<IRI> datatypes = template.getPossibleDatatypes(iri);
+                kind = "a literal of one of the datatypes " + String.join(", ", datatypes.stream().map(PlaceholderMatcher::getDatatypeLabel).toList())
+                        + "; the datatype is given under the same name followed by " + TemplateValues.DATATYPE_SUFFIX
+                        + ", and is " + PlaceholderMatcher.getDatatypeLabel(datatypes.get(0)) + " if none is given";
+            } else if (template.getDatatype(iri) != null) {
+                kind = "a literal of the datatype " + PlaceholderMatcher.getDatatypeLabel(template.getDatatype(iri));
+            }
             if (template.getLanguageTag(iri) != null) kind += " in the language '" + template.getLanguageTag(iri) + "'";
             if (template.isLanguageTagSelectable(iri)) {
                 List<String> tags = template.getPossibleLanguageTags(iri);
