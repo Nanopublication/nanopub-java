@@ -476,6 +476,28 @@ class TemplateComplianceCheckerTest {
     }
 
     @Test
+    void valueOfAnyListedDatatypeComplies() throws Exception {
+        // A generic statement, as for converted data: any predicate, and a literal of one of
+        // several datatypes.
+        standardTemplates();
+        TemplateBuilder assertion = template(ASSERTION_TEMPLATE, NTEMPLATE.ASSERTION_TEMPLATE);
+        IRI value = assertion.declare("value", NTEMPLATE.LITERAL_PLACEHOLDER);
+        assertion.add(value, NTEMPLATE.HAS_DATATYPE, XSD.STRING).add(value, NTEMPLATE.HAS_DATATYPE, XSD.INTEGER)
+                .add(value, NTEMPLATE.HAS_DATATYPE, XSD.DECIMAL);
+        assertion.statement(assertion.declare("subj", NTEMPLATE.URI_PLACEHOLDER), assertion.declare("pred", NTEMPLATE.URI_PLACEHOLDER),
+                value, NTEMPLATE.REPEATABLE_STATEMENT);
+        register(assertion);
+
+        ComplianceReport report = checker().check(nanopub("ex:thing rdfs:label \"A thing\" ; ex:count 5 ; ex:weight 2.5 .", ATTRIBUTED, pubinfo("")));
+        assertTrue(report.isCompliant(), () -> report.getErrors().toString());
+
+        ComplianceReport other = checker().check(nanopub("ex:thing rdfs:label \"A thing\" ; ex:flag true .", ATTRIBUTED, pubinfo("")));
+        assertEquals(List.of(Kind.VIOLATION), errors(other));
+        assertEquals("The value of 'value' is of type xsd:boolean instead of one of xsd:string, xsd:decimal, xsd:integer",
+                other.getErrors().get(0).message());
+    }
+
+    @Test
     void leftoverTripleSaysWhyItDoesNotFit() throws Exception {
         TemplateBuilder assertion = standardTemplates();
         assertion.add(assertion.iri("name"), NTEMPLATE.HAS_REGEX, "[A-Z].*");

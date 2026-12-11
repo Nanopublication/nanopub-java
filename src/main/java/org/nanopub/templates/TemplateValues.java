@@ -38,6 +38,12 @@ public class TemplateValues implements Serializable {
     public static final String LANGUAGE_SUFFIX = "__lang";
 
     /**
+     * Follows the name of a value to give the datatype chosen for it, for a literal whose
+     * placeholder lists several.
+     */
+    public static final String DATATYPE_SUFFIX = "__datatype";
+
+    /**
      * What follows the name of a placeholder in the name of the parameter that gives the
      * label of its value, as in {@code topic__label}.
      */
@@ -172,8 +178,9 @@ public class TemplateValues implements Serializable {
 
     /**
      * Returns the values as parameters: the text of each value under its name, its language
-     * tag, if it has one, under the name followed by {@link #LANGUAGE_SUFFIX}, and its label,
-     * if one is given, under the name followed by {@link #LABEL_SUFFIX}.
+     * tag, if it has one, under the name followed by {@link #LANGUAGE_SUFFIX}, its datatype, if
+     * one is chosen, under the name followed by {@link #DATATYPE_SUFFIX}, and its label, if one
+     * is given, under the name followed by {@link #LABEL_SUFFIX}.
      *
      * @return the parameters, in the order the values were given
      */
@@ -182,6 +189,7 @@ public class TemplateValues implements Serializable {
         for (Map.Entry<String, RawValue> e : values.entrySet()) {
             params.put(e.getKey(), e.getValue().text());
             if (e.getValue().languageTag() != null) params.put(e.getKey() + LANGUAGE_SUFFIX, e.getValue().languageTag());
+            if (e.getValue().datatype() != null) params.put(e.getKey() + DATATYPE_SUFFIX, e.getValue().datatype());
             if (labels.containsKey(e.getKey())) params.put(e.getKey() + LABEL_SUFFIX, labels.get(e.getKey()));
         }
         return params;
@@ -203,12 +211,17 @@ public class TemplateValues implements Serializable {
                 String base = name.substring(0, name.length() - LANGUAGE_SUFFIX.length());
                 if (params.containsKey(base)) continue;
             }
+            if (name.endsWith(DATATYPE_SUFFIX)) {
+                // The same holds for a datatype,
+                String base = name.substring(0, name.length() - DATATYPE_SUFFIX.length());
+                if (params.containsKey(base)) continue;
+            }
             if (name.endsWith(LABEL_SUFFIX)) {
-                // The same holds for a label.
+                // and for a label.
                 String base = name.substring(0, name.length() - LABEL_SUFFIX.length());
                 if (params.containsKey(base)) continue;
             }
-            values.set(name, new RawValue(e.getValue(), params.get(name + LANGUAGE_SUFFIX)));
+            values.set(name, new RawValue(e.getValue(), params.get(name + LANGUAGE_SUFFIX), params.get(name + DATATYPE_SUFFIX)));
             values.setLabel(name, params.get(name + LABEL_SUFFIX));
         }
         return values;

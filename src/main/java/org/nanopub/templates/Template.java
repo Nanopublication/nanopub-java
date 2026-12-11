@@ -8,6 +8,7 @@ import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
 import org.eclipse.rdf4j.model.vocabulary.SHACL;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubUtils;
 import org.nanopub.vocabulary.KPXL;
@@ -89,6 +90,7 @@ public class Template implements Serializable {
     private Map<IRI, String> statementDescriptionMap = new HashMap<>();
     private Map<IRI, IRI> datatypeMap = new HashMap<>();
     private Map<IRI, List<IRI>> declaredDatatypesMap = new HashMap<>();
+    private Map<IRI, List<IRI>> possibleDatatypesMap = new HashMap<>();
     private Map<IRI, List<DatePrecision>> datePrecisionMap = new HashMap<>();
     private Map<IRI, String> languageTagMap = new HashMap<>();
     private Map<IRI, List<String>> possibleLanguageTagMap = new HashMap<>();
@@ -383,7 +385,9 @@ public class Template implements Serializable {
     }
 
     /**
-     * Returns the datatype for the given literal placeholder IRI.
+     * Returns the datatype for the given literal placeholder IRI. For a placeholder that lists
+     * several datatypes, this is the one it takes when none is chosen (see
+     * {@link #getPossibleDatatypes(IRI)}).
      *
      * @param iri the literal placeholder IRI.
      * @return the datatype for the literal.
@@ -391,6 +395,33 @@ public class Template implements Serializable {
     public IRI getDatatype(IRI iri) {
         iri = transform(iri);
         return datatypeMap.get(iri);
+    }
+
+    /**
+     * Returns the datatypes a literal placeholder takes, if it lists more than one with
+     * {@code nt:hasDatatype}: a literal of any of them fits. The first is the one taken when
+     * none is chosen, which {@link #getDatatype(IRI)} gives: {@code xsd:string} if it is among
+     * them, and otherwise the first in the order of their IRIs; the others follow in that order.
+     * A date placeholder lists the precisions it takes in the same way, but these are
+     * {@link #getDatePrecisions(IRI)}, not datatypes to choose from.
+     *
+     * @param iri the literal placeholder IRI.
+     * @return the datatypes, the default first; null if the placeholder lists one or none
+     */
+    public List<IRI> getPossibleDatatypes(IRI iri) {
+        iri = transform(iri);
+        return possibleDatatypesMap.get(iri);
+    }
+
+    /**
+     * Tells whether a literal placeholder takes literals of several datatypes, one of which is
+     * chosen when the template is filled in.
+     *
+     * @param iri the literal placeholder IRI.
+     * @return true if the placeholder lists more than one datatype
+     */
+    public boolean isDatatypeSelectable(IRI iri) {
+        return getPossibleDatatypes(iri) != null;
     }
 
     /**
@@ -1261,6 +1292,7 @@ public class Template implements Serializable {
         tagUntypedLocalIrisAsLocalResources(templateNp);
         checkLanguageTagPlaceholders();
         collectDatePrecisions();
+        collectDatatypeChoices();
     }
 
     /**
@@ -1298,6 +1330,27 @@ public class Template implements Serializable {
         if (listed.isEmpty()) return DatePrecision.ALL;
         listed.sort(null);
         return listed;
+    }
+
+    /**
+     * Gives a literal placeholder that lists several datatypes all of them to choose from, and
+     * the default described at {@link #getPossibleDatatypes(IRI)} as its datatype, rather than
+     * whichever was read last. Date placeholders and language-tag-selectable ones have no
+     * datatype left by now and are not affected.
+     */
+    private void collectDatatypeChoices() {
+        for (Map.Entry<IRI, List<IRI>> e : declaredDatatypesMap.entrySet()) {
+            IRI placeholder = e.getKey();
+            if (!datatypeMap.containsKey(placeholder)) continue;
+            List<IRI> datatypes = new ArrayList<>(new LinkedHashSet<>(e.getValue()));
+            if (datatypes.size() < 2) continue;
+            datatypes.sort(Comparator.comparing(IRI::stringValue));
+            IRI preferred = datatypes.contains(XSD.STRING) ? XSD.STRING : datatypes.get(0);
+            datatypes.remove(preferred);
+            datatypes.add(0, preferred);
+            possibleDatatypesMap.put(placeholder, List.copyOf(datatypes));
+            datatypeMap.put(placeholder, preferred);
+        }
     }
 
     // A literal is either language-tagged or datatyped, never both; the language-tag
