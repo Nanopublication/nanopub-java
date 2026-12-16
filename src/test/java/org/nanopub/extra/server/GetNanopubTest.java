@@ -13,11 +13,13 @@ import org.nanopub.testsuite.NanopubTestSuite;
 import org.nanopub.testsuite.TestSuiteEntry;
 
 import java.io.File;
+import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 public class GetNanopubTest {
@@ -50,6 +52,19 @@ public class GetNanopubTest {
             assertEquals(nanopub, testNano);
             assertEquals(0, c.exitStatus());
             outFile.delete();
+        }
+    }
+
+    @Test
+    void testOption_asksTheTestRegistryOnly(@TempDir File tempDir) throws Exception {
+        try (MockedStatic<GetNanopub> mockedStatic = mockStatic(GetNanopub.class)) {
+            GetNanopub c = CliRunner.initJc(new GetNanopub(), new String[]{
+                    "--test", MISSING_NANOPUB, "-o", new File(tempDir, "out.trig").getPath()});
+
+            c.run();
+
+            mockedStatic.verify(() -> GetNanopub.get(MISSING_NANOPUB, List.of(PublishNanopub.TEST_SERVER_URL)));
+            mockedStatic.verify(() -> GetNanopub.get(MISSING_NANOPUB), never());
         }
     }
 

@@ -17,6 +17,8 @@ import org.nanopub.extra.security.ProfileKeyCheck;
 import org.nanopub.extra.security.SignatureAlgorithm;
 import org.nanopub.extra.security.SignatureUtils;
 import org.nanopub.extra.server.GetNanopub;
+import org.nanopub.extra.server.NanopubServerUtils;
+import org.nanopub.extra.server.PublishNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.NPX;
 import org.nanopub.vocabulary.NTEMPLATE;
@@ -507,6 +509,41 @@ class FillTemplateTest {
 
             network.verify(() -> GetNanopub.get(QUERY_TEMPLATE, registries));
             network.verify(() -> GetNanopub.get(anyString()), never());
+        }
+    }
+
+    @Test
+    void testRegistryIsAskedAfterTheGivenRegistries() throws Exception {
+        List<String> all = List.of("https://registry.example.org/", PublishNanopub.TEST_SERVER_URL);
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\""));
+        FillTemplate command = command(NanopubResolver.NONE, requests, List.of());
+        command.setRegistryUrls(List.of("https://registry.example.org/"));
+        command.setTestRegistry(true);
+
+        try (MockedStatic<GetNanopub> network = mockStatic(GetNanopub.class)) {
+            network.when(() -> GetNanopub.get(anyString(), eq(all))).thenAnswer(call -> RESOURCES.getNanopub(call.getArgument(0)));
+
+            assertEquals(0, command.run(), errors.toString());
+
+            network.verify(() -> GetNanopub.get(QUERY_TEMPLATE, all));
+        }
+    }
+
+    @Test
+    void testRegistryIsAskedAfterTheDefaultRegistries() throws Exception {
+        List<String> all = List.of("https://default.example.org/", PublishNanopub.TEST_SERVER_URL);
+        List<String> requests = List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\""));
+        FillTemplate command = command(NanopubResolver.NONE, requests, List.of());
+        command.setTestRegistry(true);
+
+        try (MockedStatic<GetNanopub> network = mockStatic(GetNanopub.class);
+             MockedStatic<NanopubServerUtils> registries = mockStatic(NanopubServerUtils.class)) {
+            registries.when(NanopubServerUtils::getRegistryServerList).thenReturn(List.of("https://default.example.org/"));
+            network.when(() -> GetNanopub.get(anyString(), eq(all))).thenAnswer(call -> RESOURCES.getNanopub(call.getArgument(0)));
+
+            assertEquals(0, command.run(), errors.toString());
+
+            network.verify(() -> GetNanopub.get(QUERY_TEMPLATE, all));
         }
     }
 

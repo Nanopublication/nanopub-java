@@ -47,6 +47,9 @@ public class PublishNanopub extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-u", description = "Use the given nanopub server URLs")
     private List<String> serverUrls;
 
+    @com.beust.jcommander.Parameter(names = "--test", description = "Publish to the test registry (" + TEST_SERVER_URL + ") and not to the network; not with -u")
+    private boolean testRegistry;
+
     @com.beust.jcommander.Parameter(names = "-s", description = "Get nanopubs to be published from given SPARQL endpoint")
     private String sparqlEndpointUrl;
 
@@ -58,6 +61,11 @@ public class PublishNanopub extends CliRunner {
     public static void main(String[] args) {
         try {
             PublishNanopub obj = CliRunner.initJc(new PublishNanopub(), args);
+            if (obj.testRegistry && obj.serverUrls != null && !obj.serverUrls.isEmpty()) {
+                // With both, it would not be clear which registry gets the nanopubs.
+                System.err.println("The option --test cannot be combined with -u");
+                System.exit(1);
+            }
             obj.run();
             if (obj.failed) {
                 // A batch that stopped early has to be distinguishable from one that completed:
@@ -339,10 +347,12 @@ public class PublishNanopub extends CliRunner {
         if (registryInfo == null) {
             if (serverUrl != null) {
                 serverIterator = new ServerIterator(serverUrl);
-            } else if (serverUrls == null || serverUrls.isEmpty()) {
-                serverIterator = new ServerIterator();
-            } else {
+            } else if (serverUrls != null && !serverUrls.isEmpty()) {
                 serverIterator = new ServerIterator(serverUrls);
+            } else if (testRegistry) {
+                serverIterator = new ServerIterator(TEST_SERVER_URL);
+            } else {
+                serverIterator = new ServerIterator();
             }
             registryInfo = serverIterator.next();
         }
