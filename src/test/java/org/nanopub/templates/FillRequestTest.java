@@ -243,4 +243,29 @@ class FillRequestTest {
         assertEquals(List.of(PI), FillRequest.of(new TemplateComplianceChecker(templates::get).check(plain)).getPubinfoTemplates());
     }
 
+    @Test
+    void valueCanBeGivenAsASentenceOfTheAidaScheme() throws Exception {
+        FillRequest request = FillRequest.fromParams(params("template", T,
+                "param_statement__aida", "Quizzes improve retention after one week.", "param_name", "Apple",
+                "prtemplate", PR, "prparam_about__aida", "Apples are red.",
+                "pitemplate1", PI, "piparam1_topic__1__aida", "Pears are green."));
+
+        // The IRI stands where the sentence stood, under the name of the value.
+        assertEquals(List.of("statement", "name"), List.copyOf(request.getValues().toParams().keySet()));
+        assertEquals("http://purl.org/aida/Quizzes+improve+retention+after+one+week.", request.getValues().get("statement").text());
+        assertEquals("http://purl.org/aida/Apples+are+red.", request.getProvenanceValues().get("about").text());
+        assertEquals("http://purl.org/aida/Pears+are+green.", request.getPubinfoValues(PI).get("topic__1").text());
+        // A request that is written out gives the IRI, as a form takes it.
+        assertEquals("http://purl.org/aida/Quizzes+improve+retention+after+one+week.", request.toParams().get("param_statement"));
+        assertFalse(request.toParams().containsKey("param_statement__aida"));
+    }
+
+    @Test
+    void sentenceOfTheAidaSchemeHasToBeOneAndTheOnlyValue() {
+        assertEquals(List.of("'param_statement__aida': An AIDA sentence ends with a full stop: Quizzes improve retention"),
+                problems(params("template", T, "param_statement__aida", "Quizzes improve retention")));
+        assertEquals(List.of("Both 'param_statement' and 'param_statement__aida' are given; only one of them can give the value"),
+                problems(params("template", T, "param_statement", "http://purl.org/aida/Apples+are+red.", "param_statement__aida", "Apples are red.")));
+    }
+
 }

@@ -520,4 +520,17 @@ class FillTemplateTest {
         assertFalse(asked.stream().anyMatch(id -> id.contains(QUERY_TEMPLATE)));
     }
 
+    @Test
+    void sentenceOfARequestGivesTheIriOfTheAidaScheme() throws Exception {
+        // The endpoint is the one value of this template that takes any IRI.
+        String request = REQUEST.formatted(", \"creator\": \"" + ME + "\"")
+                .replace("\"param_endpoint\": \"https://w3id.org/np/l/nanopub-query-1.1/repo/full\"", "\"param_endpoint__aida\": \"Quizzes improve retention.\"");
+        assertTrue(request.contains("param_endpoint__aida"));
+
+        assertEquals(0, command(RESOURCES, List.of(request), List.of()).run(), errors.toString());
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertTrue(np.getAssertion().stream().anyMatch(st -> st.getObject().stringValue().equals("http://purl.org/aida/Quizzes+improve+retention.")),
+                np.getAssertion().toString());
+    }
+
 }

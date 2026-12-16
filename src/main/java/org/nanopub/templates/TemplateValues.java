@@ -49,6 +49,14 @@ public class TemplateValues implements Serializable {
      */
     public static final String LABEL_SUFFIX = "__label";
 
+    /**
+     * What follows the name of a placeholder in the name of the parameter that gives its value
+     * as a sentence, as in {@code statement__aida}. The value is then the IRI that the AIDA
+     * scheme gives that sentence. A request is read with this ({@link FillRequest}), and
+     * never written with it.
+     */
+    public static final String AIDA_SUFFIX = "__aida";
+
     private final Map<String, RawValue> values = new LinkedHashMap<>();
     // The labels of values that are IRIs, by the names the values are given under.
     private final Map<String, String> labels = new HashMap<>();

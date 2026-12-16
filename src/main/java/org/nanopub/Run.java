@@ -110,6 +110,7 @@ public class Run {
         addRunnableClass(RoCrateImporter.class, "rocrate");
         addRunnableClass(RoHubUpdater.class, "roupdate");
         addRunnableClass(NanopubRetractorCli.class, "retract");
+        addRunnableClass(org.nanopub.extra.aida.AidaIri.class, "aida");
     }
 
     // Writes the version and the list of commands. This is what was asked for, so it goes to

@@ -9,6 +9,7 @@ import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.nanopub.Nanopub;
+import org.nanopub.extra.aida.AidaSentence;
 import org.eclipse.rdf4j.model.vocabulary.FOAF;
 import org.nanopub.vocabulary.NTEMPLATE;
 
@@ -41,6 +42,10 @@ import java.util.regex.Pattern;
  *       for the publication info template of that number. See {@link TemplateValues} for the
  *       names, and for the parameters that give the language tag and the label of a
  *       value, {@code param_<name>__lang} and {@code param_<name>__label};</li>
+ *   <li>{@code param_<name>__aida}, in place of {@code param_<name>}: a sentence, for a value
+ *       that is the IRI of that sentence in the AIDA scheme
+ *       ({@link org.nanopub.extra.aida.AidaSentence}). A form does not know this parameter. A
+ *       request that is written out again gives the IRI as {@code param_<name>};</li>
  *   <li>{@code supersede}, {@code override} or {@code derive}, the nanopublication the new one
  *       is a version of or is derived from (see {@link Mode});</li>
  *   <li>{@code target-namespace}, the namespace the nanopublication gets its URI in.</li>
@@ -670,8 +675,8 @@ public class FillRequest implements Serializable {
                 problems.add("Unknown parameter '" + key + "'");
             }
         }
-        TemplateValues.fromParams(assertionParams).copyTo(request.values);
-        TemplateValues.fromParams(provenanceParams).copyTo(request.provenanceValues);
+        TemplateValues.fromParams(withAidaIris(assertionParams, "param_", problems)).copyTo(request.values);
+        TemplateValues.fromParams(withAidaIris(provenanceParams, "prparam_", problems)).copyTo(request.provenanceValues);
         Map<Integer, TemplateValues> pubinfoValues = new HashMap<>();
         for (Map.Entry<Integer, String> e : pubinfoTemplates.entrySet()) {
             pubinfoValues.put(e.getKey(), request.addPubinfoTemplate(e.getValue()));
@@ -682,11 +687,36 @@ public class FillRequest implements Serializable {
                 problems.add("There are values for the publication info template " + e.getKey() + " (piparam" + e.getKey()
                         + "_...), but no 'pitemplate" + e.getKey() + "' names that template");
             } else {
-                TemplateValues.fromParams(e.getValue()).copyTo(target);
+                TemplateValues.fromParams(withAidaIris(e.getValue(), "piparam" + e.getKey() + "_", problems)).copyTo(target);
             }
         }
         if (!problems.isEmpty()) throw new TemplateFillException(problems);
         return request;
+    }
+
+    // A value can be given as a sentence, under the name of the value followed by "__aida".
+    // The value is then the IRI that the AIDA scheme gives the sentence, at the place of the
+    // sentence among the parameters.
+    private static Map<String, String> withAidaIris(Map<String, String> params, String paramPrefix, List<String> problems) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : params.entrySet()) {
+            String name = e.getKey();
+            if (!name.endsWith(TemplateValues.AIDA_SUFFIX) || name.length() == TemplateValues.AIDA_SUFFIX.length()) {
+                result.put(name, e.getValue());
+                continue;
+            }
+            String base = name.substring(0, name.length() - TemplateValues.AIDA_SUFFIX.length());
+            if (params.containsKey(base)) {
+                problems.add("Both '" + paramPrefix + base + "' and '" + paramPrefix + name + "' are given; only one of them can give the value");
+            } else if (!e.getValue().isBlank()) {
+                try {
+                    result.put(base, AidaSentence.toIri(e.getValue()).stringValue());
+                } catch (IllegalArgumentException ex) {
+                    problems.add("'" + paramPrefix + name + "': " + ex.getMessage());
+                }
+            }
+        }
+        return result;
     }
 
     private static Mode getMode(String param) {
