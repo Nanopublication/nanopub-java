@@ -1,3 +1,13 @@
+## [1.106.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.105.0...nanopub-1.106.0) (2026-12-16)
+
+### Features
+
+* **cli:** name the test registry with --test ([c2823eb](https://github.com/Nanopublication/nanopub-java/commit/c2823ebf48231b29d9e06e81f639f367d293d66b))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([d071292](https://github.com/Nanopublication/nanopub-java/commit/d071292caaa14f98e859dfb1b5b3c5abd852fab4))
+
 ## [1.105.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.104.0...nanopub-1.105.0) (2026-12-16)
 
 ### Features
