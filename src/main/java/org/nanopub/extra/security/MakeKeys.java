@@ -2,7 +2,9 @@ package org.nanopub.extra.security;
 
 import com.beust.jcommander.ParameterException;
 import jakarta.xml.bind.DatatypeConverter;
+import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.nanopub.CliRunner;
+import org.nanopub.NanopubProfile;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,6 +31,12 @@ public class MakeKeys extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-a", description = "Signature algorithm: either RSA or DSA, default is RSA")
     private SignatureAlgorithm algorithm = SignatureAlgorithm.RSA;
 
+    @com.beust.jcommander.Parameter(names = "-s", description = "The IRI of the signer, typically an ORCID IRI. A profile file is then written too, which names the signer and the key files")
+    private String signer;
+
+    @com.beust.jcommander.Parameter(names = "--profile", description = "With -s: the profile file to write, defaults to ~/.nanopub/profile.yaml. A file that exists is not written over")
+    private File profileFile;
+
     /**
      * Main method to run the MakeKeys command line tool.
      *
@@ -48,8 +56,43 @@ public class MakeKeys extends CliRunner {
     }
 
     private void run() throws IOException {
-        make(pathAndFilenamePrefix, algorithm);
+        if (signer == null) {
+            if (profileFile != null) {
+                System.err.println("--profile needs the signer that the profile is for: give it with -s");
+                throw new ParameterException("--profile without -s");
+            }
+            make(pathAndFilenamePrefix, algorithm);
+        } else {
+            File profile = profileFile != null ? profileFile : new File(NanopubProfile.IMPLICIT_PROFILE_FILE_NAME);
+            make(pathAndFilenamePrefix, algorithm, signer, profile);
+            System.out.println("Created profile file at: " + profile);
+        }
         System.out.println("Created " + algorithm + " key files at: " + pathAndFilenamePrefix);
+    }
+
+    /**
+     * Creates key files, and a profile file that names them and their signer, so that a tool
+     * that is given the profile needs neither the key files nor the signer named. Nothing is
+     * created if the profile file exists already.
+     *
+     * @param pathAndFilenamePrefix The path and filename prefix for the key files
+     * @param algorithm             The signature algorithm to use (RSA or DSA)
+     * @param signer                The IRI of the signer, typically an ORCID IRI
+     * @param profileFile           The profile file to write
+     * @throws java.io.IOException      If a file exists already, or cannot be written
+     * @throws IllegalArgumentException If the signer is not an IRI
+     */
+    public static void make(String pathAndFilenamePrefix, SignatureAlgorithm algorithm, String signer, File profileFile) throws IOException {
+        try {
+            SimpleValueFactory.getInstance().createIRI(signer);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("The signer is not an IRI: " + signer);
+        }
+        if (profileFile.exists()) throw new FileAlreadyExistsException("Profile file already exists: " + profileFile);
+        make(pathAndFilenamePrefix, algorithm);
+        // The paths are absolute, so that the profile can be used from any folder.
+        String privateKeyPath = new File(SignatureUtils.getFullFilePath(pathAndFilenamePrefix) + "_" + algorithm.name().toLowerCase()).getAbsolutePath();
+        NanopubProfile.write(profileFile, signer, privateKeyPath, privateKeyPath + ".pub");
     }
 
     /**

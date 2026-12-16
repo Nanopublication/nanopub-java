@@ -1,20 +1,23 @@
 package org.nanopub;
 
+import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * A class to read the nanopub profile file, which is a YAML file.
+ * A class to read and write the nanopub profile file, which is a YAML file.
  */
 public class NanopubProfile {
-    // For writing profile file see:
-    // https://stackoverflow.com/questions/24949505/how-do-i-write-to-a-yaml-file-using-snakeyaml
 
     /**
      * The default name of the profile file.
@@ -22,6 +25,30 @@ public class NanopubProfile {
     public final static String IMPLICIT_PROFILE_FILE_NAME = System.getProperty("user.home") + "/.nanopub/profile.yaml";
 
     private final Map<String, Object> map;
+
+    /**
+     * Writes a profile file that names a signer and the key files of that signer. A file that
+     * exists is not written over.
+     *
+     * @param profileFile    the profile file to write
+     * @param signer         the IRI of the signer, typically an ORCID IRI; it is written as
+     *                       {@code orcid_id}, whatever kind of IRI it is
+     * @param privateKeyPath the path of the private key file
+     * @param publicKeyPath  the path of the public key file
+     * @throws IOException if the file exists already, or cannot be written
+     */
+    public static void write(File profileFile, String signer, String privateKeyPath, String publicKeyPath) throws IOException {
+        if (profileFile.exists()) throw new FileAlreadyExistsException("Profile file already exists: " + profileFile);
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("orcid_id", signer);
+        content.put("public_key", publicKeyPath);
+        content.put("private_key", privateKeyPath);
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        File parentDir = profileFile.getAbsoluteFile().getParentFile();
+        if (parentDir != null) parentDir.mkdirs();
+        Files.writeString(profileFile.toPath(), new Yaml(options).dump(content), StandardCharsets.UTF_8);
+    }
 
     /**
      * Constructor that reads the profile file from the default location.
