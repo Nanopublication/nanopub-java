@@ -1,3 +1,24 @@
+## [1.105.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.104.0...nanopub-1.105.0) (2026-12-16)
+
+### Features
+
+* **aida:** give the IRI of an AIDA sentence, in fill and as np aida ([0ca648d](https://github.com/Nanopublication/nanopub-java/commit/0ca648dda20edbe7403c7655022bfb44ad64ab42))
+* **fill:** sign the nanopublications with --sign ([17b4914](https://github.com/Nanopublication/nanopub-java/commit/17b4914b95aaffc518ba125759746551a32fc4fa))
+* **mkkeys:** write a profile file with -s ([4a5f7ed](https://github.com/Nanopublication/nanopub-java/commit/4a5f7eded0fed4acf39c69b510559cb5d0bb6dfc))
+
+### Dependency updates
+
+* **core-deps:** update dependency jakarta.xml.bind:jakarta.xml.bind-api to v4.0.6 ([632d760](https://github.com/Nanopublication/nanopub-java/commit/632d760d1a0ebceab5b99c4b87910a222aa956c8))
+* **core-deps:** update dependency org.mongodb:mongodb-driver-sync to v5.17.0 ([31c6390](https://github.com/Nanopublication/nanopub-java/commit/31c63906a643dd23d7ca8bff91f8694dcf7fc880))
+
+### Build and continuous integration
+
+* **deps:** update dependency node to v26.15.0 ([871028b](https://github.com/Nanopublication/nanopub-java/commit/871028b1f60c04731b146562b09b66aeb44a9d04))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([bb74499](https://github.com/Nanopublication/nanopub-java/commit/bb74499f9c3cb79d561c7a85450823dfce4c7d44))
+
 ## [1.104.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.103.0...nanopub-1.104.0) (2026-12-11)
 
 ### Features
