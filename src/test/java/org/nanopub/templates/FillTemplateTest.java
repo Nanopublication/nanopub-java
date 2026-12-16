@@ -1,5 +1,7 @@
 package org.nanopub.templates;
 
+import net.trustyuri.TrustyUriUtils;
+import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.rio.RDFFormat;
@@ -10,6 +12,10 @@ import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubImpl;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.security.MakeKeys;
+import org.nanopub.extra.security.ProfileKeyCheck;
+import org.nanopub.extra.security.SignatureAlgorithm;
+import org.nanopub.extra.security.SignatureUtils;
 import org.nanopub.extra.server.GetNanopub;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.NPX;
@@ -27,6 +33,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
@@ -518,6 +525,97 @@ class FillTemplateTest {
         asked.clear();
         assertEquals(0, command(resolver, requests, List.of(resourceFile(QUERY_TEMPLATE).getPath())).run(), errors.toString());
         assertFalse(asked.stream().anyMatch(id -> id.contains(QUERY_TEMPLATE)));
+    }
+
+    // ---------- signing ----------
+
+    // Signing checks the key against the network first. Nothing here is about what the network
+    // says, so the check is answered by the test.
+    private int runWithKeyCheck(FillTemplate command, ProfileKeyCheck.Status status) throws Exception {
+        try (MockedStatic<ProfileKeyCheck> keyCheck = mockStatic(ProfileKeyCheck.class)) {
+            keyCheck.when(() -> ProfileKeyCheck.check(any(IRI.class), anyString()))
+                    .thenReturn(new ProfileKeyCheck.Result(status, "Key check answered by the test: " + status));
+            return command.run();
+        }
+    }
+
+    private String newKey(String name) throws Exception {
+        String prefix = tempDir.resolve(name).toString();
+        MakeKeys.make(prefix, SignatureAlgorithm.RSA);
+        return prefix + "_rsa";
+    }
+
+    private static String signerOf(Nanopub np) {
+        return np.getPubinfo().stream().filter(st -> st.getPredicate().equals(NPX.SIGNED_BY)).map(st -> st.getObject().stringValue()).findFirst().orElse(null);
+    }
+
+    @Test
+    void nanopublicationIsSignedWithTheGivenKeyAndSigner() throws Exception {
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\"")), List.of());
+        command.setSigning(newKey("id"), ME);
+
+        assertEquals(0, runWithKeyCheck(command, ProfileKeyCheck.Status.NOT_CHECKED), errors.toString());
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertTrue(TrustyUriUtils.isPotentialTrustyUri(np.getUri()), np.getUri().stringValue());
+        assertTrue(SignatureUtils.hasValidSignature(SignatureUtils.getSignatureElement(np)));
+        assertEquals(ME, signerOf(np));
+        assertEquals(ME, creatorOf(np));
+        assertTrue(new TemplateComplianceChecker(RESOURCES).check(np).isCompliant());
+        assertEquals("", errors.toString());
+    }
+
+    @Test
+    void keyAndSignerAreTakenFromTheProfile() throws Exception {
+        Path profile = tempDir.resolve("profile.yaml");
+        Files.writeString(profile, "orcid_id: https://orcid.org/0000-0000-0000-0003\nprivate_key: " + newKey("mine") + "\n");
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", "")), List.of());
+        command.setProfileFile(profile.toFile());
+        command.setSigning(null, null);
+
+        assertEquals(0, runWithKeyCheck(command, ProfileKeyCheck.Status.NOT_CHECKED), errors.toString());
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertTrue(SignatureUtils.hasValidSignature(SignatureUtils.getSignatureElement(np)));
+        assertEquals("https://orcid.org/0000-0000-0000-0003", signerOf(np));
+        assertEquals("https://orcid.org/0000-0000-0000-0003", creatorOf(np));
+    }
+
+    @Test
+    void keyThatTheNetworkDoesNotKnowGivesAWarning() throws Exception {
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\"")), List.of());
+        command.setSigning(newKey("id"), ME);
+
+        assertEquals(0, runWithKeyCheck(command, ProfileKeyCheck.Status.KEY_NOT_DECLARED), errors.toString());
+        assertTrue(errors.toString().startsWith("WARNING: Key check answered by the test"), errors.toString());
+        assertTrue(SignatureUtils.seemsToHaveSignature(new NanopubImpl(output.toString(), RDFFormat.TRIG)));
+    }
+
+    @Test
+    void nothingIsWrittenWithoutAKeyOrASigner() throws Exception {
+        FillTemplate noKey = command(RESOURCES, List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\"")), List.of());
+        noKey.setSigning(tempDir.resolve("none_rsa").toString(), ME);
+        assertEquals(1, runWithKeyCheck(noKey, ProfileKeyCheck.Status.NOT_CHECKED));
+        assertTrue(errors.toString().startsWith("CANNOT SIGN: "), errors.toString());
+        assertEquals("", output.toString());
+
+        errors.reset();
+        FillTemplate noSigner = command(RESOURCES, List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\"")), List.of());
+        noSigner.setSigning(newKey("id"), null);
+        assertEquals(1, runWithKeyCheck(noSigner, ProfileKeyCheck.Status.NOT_CHECKED));
+        assertTrue(errors.toString().contains("No valid signer specified"), errors.toString());
+        assertEquals("", output.toString());
+    }
+
+    @Test
+    void sentenceOfARequestGivesTheIriOfTheAidaScheme() throws Exception {
+        // The endpoint is the one value of this template that takes any IRI.
+        String request = REQUEST.formatted(", \"creator\": \"" + ME + "\"")
+                .replace("\"param_endpoint\": \"https://w3id.org/np/l/nanopub-query-1.1/repo/full\"", "\"param_endpoint__aida\": \"Quizzes improve retention.\"");
+        assertTrue(request.contains("param_endpoint__aida"));
+
+        assertEquals(0, command(RESOURCES, List.of(request), List.of()).run(), errors.toString());
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        assertTrue(np.getAssertion().stream().anyMatch(st -> st.getObject().stringValue().equals("http://purl.org/aida/Quizzes+improve+retention.")),
+                np.getAssertion().toString());
     }
 
 }

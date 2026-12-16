@@ -184,6 +184,7 @@ implementing that command.
 - strip / StripDown
 - shacl / ShaclValidator
 - rocrate / RoCrateImporter
+- aida / AidaIri
 
 Some commands are grouped as subcommands of the `op` command. You can list those by running:
 ```np op help```
@@ -392,15 +393,24 @@ Usage: np fill [options] requests
       to fill in: the URI of the template, or a file that holds it
     --profile
       Profile file for the creator IRI if neither -c nor the request gives
-      one, defaults to ~/.nanopub/profile.yaml
+      one, and with --sign for the signer IRI and the key files; defaults to
+      ~/.nanopub/profile.yaml
     --request-of
       Print the request of an existing nanopub instead of filling one: its
       URI, or a file that holds it
+    --sign
+      Sign the nanopubs, as the sign command does
+      Default: false
     -c
       The IRI of the creator, typically an ORCID IRI; overrides the one of the
       request
+    -k
+      With --sign: path and file name of key files, instead of those of the
+      profile
     -o
       Output file; standard output if not given
+    -s
+      With --sign: the IRI of the signer, instead of the one of the profile
     -t
       File with nanopubs to use instead of retrieving them: a template that is
       not published yet, or the nanopub named by supersede, override or
@@ -412,7 +422,12 @@ Usage: np fill [options] requests
 
 The command makes a nanopublication from templates and the values of their placeholders, as the
 publishing form of Nanodash does. The nanopublication is not signed: sign and publish it with
-`np sign` and `np publish`.
+`np sign` and `np publish`. With `--sign`, the command signs it too, with the key and the signer
+that `np sign` would take: those of the profile, or those given with `-k` and `-s`.
+
+```
+np fill --sign -o my-query.signed.trig request.json
+```
 
 A request has the parameters of a link to the publishing form of Nanodash. It is given as such a
 link or its query string, or as a JSON object with the parameters as its members, or as the name
@@ -444,6 +459,7 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
 | `param_<name>__datatype` | The datatype of the value, as a full IRI or as `xsd:…`, where the placeholder lists several (`nt:hasDatatype` given more than once) and takes a literal of any of them. Without it, the value gets `xsd:string` if that is among them, and otherwise the first of them in the order of their IRIs. |
 | `param_<name>__label` | The label of the value, where the value is an IRI: what the IRI is called where it comes from, such as the title of a work. See below. |
+| `param_<name>__aida` | In place of `param_<name>`: a sentence, for a value that is the IRI of that sentence in the AIDA scheme, which is `http://purl.org/aida/` followed by the encoded sentence. The sentence ends with a full stop. A form does not know this parameter, and a request printed with `--request-of` gives the IRI as `param_<name>`. `np aida` prints the IRI of a sentence, and `np aida -d` the sentence of an IRI. |
 | `prtemplate`, `prparam_<name>` | The template of the provenance and the values for it. Without one, the default provenance template of the assertion template is used, or else "Attributed to myself/others". |
 | `pitemplate1`, `piparam1_<name>` | A template of the publication info and the values for it; further ones with 2, 3 and so on. The templates for the creator and the license (CC BY 4.0 unless a value is given) are used in any case, as are those the assertion template requires. |
 | `supersede` | The nanopublication the new one is a new version of: its URI, or a file that holds it. It is linked with `npx:supersedes`, and the resources it introduces and its root definition are kept. |

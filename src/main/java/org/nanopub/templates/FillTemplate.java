@@ -2,6 +2,7 @@ package org.nanopub.templates;
 
 import com.beust.jcommander.ParameterException;
 import com.google.gson.GsonBuilder;
+import net.trustyuri.TrustyUriException;
 import net.trustyuri.TrustyUriUtils;
 import org.eclipse.rdf4j.common.exception.RDF4JException;
 import org.eclipse.rdf4j.model.IRI;
@@ -12,6 +13,10 @@ import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubProfile;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.security.ProfileKeyCheck;
+import org.nanopub.extra.security.SignNanopub;
+import org.nanopub.extra.security.SignatureUtils;
+import org.nanopub.extra.security.TransformContext;
 import org.nanopub.extra.services.GovernedVersions;
 
 import java.io.File;
@@ -21,6 +26,7 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,9 +37,9 @@ import java.util.Set;
 
 /**
  * Command-line tool that makes nanopublications from templates and values, with a
- * {@link TemplateFiller}. The nanopublications are not signed. It can also print the request
- * of an existing nanopublication, to make a new version from, and the parameters that a
- * template takes, to write a request for it.
+ * {@link TemplateFiller}. The nanopublications are not signed, unless this is asked for with
+ * {@code --sign}. It can also print the request of an existing nanopublication, to make a new
+ * version from, and the parameters that a template takes, to write a request for it.
  */
 public class FillTemplate extends CliRunner {
 
@@ -58,8 +64,17 @@ public class FillTemplate extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-c", description = "The IRI of the creator, typically an ORCID IRI; overrides the one of the request")
     private String creator;
 
-    @com.beust.jcommander.Parameter(names = "--profile", description = "Profile file for the creator IRI if neither -c nor the request gives one, defaults to ~/.nanopub/profile.yaml")
+    @com.beust.jcommander.Parameter(names = "--profile", description = "Profile file for the creator IRI if neither -c nor the request gives one, and with --sign for the signer IRI and the key files; defaults to ~/.nanopub/profile.yaml")
     private File profileFile;
+
+    @com.beust.jcommander.Parameter(names = "--sign", description = "Sign the nanopubs, as the sign command does")
+    private boolean sign = false;
+
+    @com.beust.jcommander.Parameter(names = "-k", description = "With --sign: path and file name of key files, instead of those of the profile")
+    private String keyFilename;
+
+    @com.beust.jcommander.Parameter(names = "-s", description = "With --sign: the IRI of the signer, instead of the one of the profile")
+    private String signer;
 
     /**
      * Runs the tool.
@@ -214,6 +229,19 @@ public class FillTemplate extends CliRunner {
     }
 
     /**
+     * Makes the tool sign the nanopublications it makes, as {@link SignNanopub} does. The key
+     * files and the signer are the given ones, or else those of the profile.
+     *
+     * @param keyFilename the path and file name of the key files, or null for those of the profile
+     * @param signer      the IRI of the signer, or null for the one of the profile
+     */
+    public void setSigning(String keyFilename, String signer) {
+        this.sign = true;
+        this.keyFilename = keyFilename;
+        this.signer = signer;
+    }
+
+    /**
      * Makes the nanopublications and writes them; or, if the request of an existing
      * nanopublication is asked for, writes that.
      *
@@ -244,6 +272,25 @@ public class FillTemplate extends CliRunner {
             err.println("No request given: a link, a query string, a JSON object, or a file with one of these");
             return 1;
         }
+        if (!sign && (keyFilename != null || signer != null)) {
+            err.println("-k and -s say how to sign: give them with --sign");
+            return 1;
+        }
+        // The key is loaded before anything is filled, so that a key that cannot be used is
+        // said first.
+        TransformContext signing = null;
+        if (sign) {
+            try {
+                signing = SignNanopub.makeContext(profileFile, keyFilename, signer, false, false, false);
+            } catch (Exception ex) {
+                err.println("CANNOT SIGN: " + ex.getMessage());
+                return 1;
+            }
+            // A signature made with a key that the network does not know for the signer is
+            // valid but cannot be attributed, so this is said, as the sign command says it.
+            ProfileKeyCheck.Result keyCheck = ProfileKeyCheck.check(signing.getSigner(), SignatureUtils.encodePublicKey(signing.getKey().getPublic()));
+            if (!keyCheck.isAcceptable()) err.println("WARNING: " + keyCheck.message());
+        }
         List<Nanopub> nanopubs = new ArrayList<>();
         Set<String> reported = new HashSet<>();
         int failed = 0;
@@ -270,6 +317,19 @@ public class FillTemplate extends CliRunner {
             }
         }
         if (failed > 0) return failed;
+        if (signing != null) {
+            // All are signed before any is written, so that nothing is written if one cannot be.
+            List<Nanopub> signed = new ArrayList<>();
+            for (Nanopub np : nanopubs) {
+                try {
+                    signed.add(SignNanopub.signAndTransform(np, signing));
+                } catch (TrustyUriException | GeneralSecurityException | RuntimeException ex) {
+                    err.println("CANNOT SIGN: " + ex.getMessage());
+                    return 1;
+                }
+            }
+            nanopubs = signed;
+        }
         OutputStream target = openOutput();
         try {
             for (Nanopub np : nanopubs) {
