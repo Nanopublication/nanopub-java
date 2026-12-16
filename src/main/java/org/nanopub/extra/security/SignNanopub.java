@@ -6,7 +6,6 @@ import net.trustyuri.TrustyUriException;
 import net.trustyuri.TrustyUriUtils;
 import org.apache.commons.io.IOUtils;
 import org.eclipse.rdf4j.model.IRI;
-import org.eclipse.rdf4j.model.ValueFactory;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.eclipse.rdf4j.rio.*;
 import org.nanopub.*;
@@ -64,10 +63,6 @@ public class SignNanopub extends CliRunner {
     private File profileFile;
 
 
-    private SignatureAlgorithm algorithm; // we guess the algorithm is RSA as long as the key name does not end in _dsa
-
-    private ValueFactory vf = SimpleValueFactory.getInstance();
-
     /**
      * Main method to run the SignNanopub command line tool.
      *
@@ -124,36 +119,9 @@ public class SignNanopub extends CliRunner {
      * @throws java.lang.Exception if an error occurs during signing
      */
     protected void run() throws Exception {
-        NanopubProfile profile;
-        if (profileFile != null) {
-            profile = new NanopubProfile(profileFile.getPath());
-        } else {
-            profile = new NanopubProfile(NanopubProfile.IMPLICIT_PROFILE_FILE_NAME);
-        }
-        if (keyFilename == null) {
-            keyFilename = profile.getPrivateKeyPath() != null ? profile.getPrivateKeyPath() : TransformContext.DEFAULT_KEY_PATH;
-        }
-
-        if (keyFilename.endsWith("_dsa")) {
-            algorithm = SignatureAlgorithm.DSA;
-        } else {
-            // Assuming RSA if not other information is available
-            algorithm = SignatureAlgorithm.RSA;
-        }
-
-        key = loadKey(keyFilename, algorithm);
-        IRI signerIri = null;
-        if (signer != null) {
-            signerIri = vf.createIRI(signer);
-        } else if (profile.getOrcidId() != null) {
-            signerIri = vf.createIRI(profile.getOrcidId());
-        } else {
-            String msg = "No valid signer specified. Use either: -s or --profile !";
-            throw new Exception(msg);
-        }
-        checkKeyAgainstNetwork(signerIri);
-
-        final TransformContext c = new TransformContext(algorithm, key, signerIri, resolveCrossRefs, resolveCrossRefsPrefixBased, ignoreSigned);
+        final TransformContext c = makeContext(profileFile, keyFilename, signer, resolveCrossRefs, resolveCrossRefsPrefixBased, ignoreSigned);
+        key = c.getKey();
+        checkKeyAgainstNetwork(c.getSigner());
 
         // The output files are opened lazily, so that a run that fails before anything is signed does
         // not truncate an existing file or leave an empty one behind (see issue #129).
@@ -203,6 +171,40 @@ public class SignNanopub extends CliRunner {
                 singleOut.close();
             }
         }
+    }
+
+    /**
+     * Loads the key and finds the signer as this tool does, for anything that signs with the
+     * same options. The key file is the given one, or else the one of the profile, or else
+     * {@link TransformContext#DEFAULT_KEY_PATH}. The signer is the given one, or else the one
+     * of the profile. The key is not checked against the network here.
+     *
+     * @param profileFile                 the profile file, or null for {@code ~/.nanopub/profile.yaml}
+     * @param keyFilename                 the path and file name of the key files, or null to take them from the profile
+     * @param signer                      the IRI of the signer, or null to take it from the profile
+     * @param resolveCrossRefs            whether cross-nanopub references are resolved
+     * @param resolveCrossRefsPrefixBased whether cross-nanopub references are resolved based on prefixes
+     * @param ignoreSigned                whether nanopubs that are signed already are left as they are
+     * @return the context to sign with
+     * @throws java.lang.Exception if the key cannot be loaded, or there is no signer
+     */
+    public static TransformContext makeContext(File profileFile, String keyFilename, String signer, boolean resolveCrossRefs, boolean resolveCrossRefsPrefixBased, boolean ignoreSigned) throws Exception {
+        NanopubProfile profile = new NanopubProfile(profileFile != null ? profileFile.getPath() : NanopubProfile.IMPLICIT_PROFILE_FILE_NAME);
+        if (keyFilename == null) {
+            keyFilename = profile.getPrivateKeyPath() != null ? profile.getPrivateKeyPath() : TransformContext.DEFAULT_KEY_PATH;
+        }
+        // Assuming RSA if no other information is available
+        SignatureAlgorithm algorithm = keyFilename.endsWith("_dsa") ? SignatureAlgorithm.DSA : SignatureAlgorithm.RSA;
+        KeyPair key = loadKey(keyFilename, algorithm);
+        IRI signerIri;
+        if (signer != null) {
+            signerIri = SimpleValueFactory.getInstance().createIRI(signer);
+        } else if (profile.getOrcidId() != null) {
+            signerIri = SimpleValueFactory.getInstance().createIRI(profile.getOrcidId());
+        } else {
+            throw new Exception("No valid signer specified. Use either: -s or --profile !");
+        }
+        return new TransformContext(algorithm, key, signerIri, resolveCrossRefs, resolveCrossRefsPrefixBased, ignoreSigned);
     }
 
     /**
