@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.nanopub.CliRunner;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubCreator;
 import org.nanopub.NanopubUtils;
@@ -147,6 +148,18 @@ class PublishNanopubTest {
 
         assertNotNull(url);
         assertTrue(url.startsWith(PUBLIC_REGISTRY_URL + "np/"));
+        verify(mockHttpClient).execute(any(HttpPost.class));
+    }
+
+    @Test
+    void testOptionPublishesToTheTestRegistry() throws Exception {
+        stubRegistry(false);
+        PublishNanopub publisher = CliRunner.initJc(new PublishNanopub(), new String[]{"--test", "unused.trig"});
+
+        String url = publisher.publishNanopub(plainNanopub());
+
+        assertNotNull(url);
+        assertTrue(url.startsWith(PublishNanopub.TEST_SERVER_URL + "np/"), url);
         verify(mockHttpClient).execute(any(HttpPost.class));
     }
 

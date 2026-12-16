@@ -73,6 +73,9 @@ public class GetNanopub extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-u", description = "Registry URL to retrieve from, instead of the default registries; can be given several times; not with -i or -c")
     private List<String> registryUrls = new ArrayList<>();
 
+    @com.beust.jcommander.Parameter(names = "--test", description = "Retrieve from the test registry (" + PublishNanopub.TEST_SERVER_URL + ") instead of the default registries; asked after those of -u; not with -i or -c")
+    private boolean testRegistry;
+
     @com.beust.jcommander.Parameter(names = "--simulate-unreliable-connection",
             description = "Simulate an unreliable connection for testing purposes")
     private boolean simUnrelConn;
@@ -90,9 +93,9 @@ public class GetNanopub extends CliRunner {
         try {
             GetNanopub obj = CliRunner.initJc(new GetNanopub(), args);
             simulateUnreliableConnection = obj.simUnrelConn;
-            if (!obj.registryUrls.isEmpty() && (obj.getIndex || obj.getIndexContent || obj.mongoDbHost != null)) {
+            if ((!obj.registryUrls.isEmpty() || obj.testRegistry) && (obj.getIndex || obj.getIndexContent || obj.mongoDbHost != null)) {
                 // An index is fetched from all registries at once, and that list is cached.
-                System.err.println("The option -u cannot be combined with -i, -c or --mongodb-host");
+                System.err.println("The options -u and --test cannot be combined with -i, -c or --mongodb-host");
                 System.exit(1);
             }
             obj.run();
@@ -409,6 +412,9 @@ public class GetNanopub extends CliRunner {
      * @throws org.nanopub.MalformedNanopubException     if the nanopub is malformed
      */
     protected void run() throws IOException, RDFHandlerException, MalformedNanopubException {
+        if (testRegistry && !registryUrls.contains(PublishNanopub.TEST_SERVER_URL)) {
+            registryUrls.add(PublishNanopub.TEST_SERVER_URL);
+        }
         if (showReport) {
             exceptions = new ArrayList<>();
         }

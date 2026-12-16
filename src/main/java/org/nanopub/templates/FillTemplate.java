@@ -17,6 +17,8 @@ import org.nanopub.extra.security.ProfileKeyCheck;
 import org.nanopub.extra.security.SignNanopub;
 import org.nanopub.extra.security.SignatureUtils;
 import org.nanopub.extra.security.TransformContext;
+import org.nanopub.extra.server.NanopubServerUtils;
+import org.nanopub.extra.server.PublishNanopub;
 import org.nanopub.extra.services.GovernedVersions;
 
 import java.io.File;
@@ -60,6 +62,9 @@ public class FillTemplate extends CliRunner {
 
     @com.beust.jcommander.Parameter(names = "-u", description = "Registry URL to retrieve templates and other nanopubs from, instead of the default registries; can be given several times")
     private List<String> registryUrls = new ArrayList<>();
+
+    @com.beust.jcommander.Parameter(names = "--test", description = "Retrieve nanopubs from the test registry (" + PublishNanopub.TEST_SERVER_URL + ") too; it is asked after the default registries or those of -u")
+    private boolean testRegistry;
 
     @com.beust.jcommander.Parameter(names = "-c", description = "The IRI of the creator, typically an ORCID IRI; overrides the one of the request")
     private String creator;
@@ -175,6 +180,19 @@ public class FillTemplate extends CliRunner {
     }
 
     /**
+     * Sets whether nanopublications are retrieved from the test registry too. It is asked
+     * after the default registries, or after those set with {@link #setRegistryUrls(List)},
+     * so the templates still come from the network. This is how a nanopublication on the test
+     * registry gets a new version. A resolver set with {@link #setResolver(NanopubResolver)} is
+     * not asked then.
+     *
+     * @param testRegistry true to ask the test registry too
+     */
+    public void setTestRegistry(boolean testRegistry) {
+        this.testRegistry = testRegistry;
+    }
+
+    /**
      * Sets the creator of the nanopublications, overriding the one of a request.
      *
      * @param creator the IRI of the creator, or null to take it from the request
@@ -250,7 +268,16 @@ public class FillTemplate extends CliRunner {
      * @throws IOException if a file cannot be read or written
      */
     public int run() throws IOException {
-        NanopubResolver network = registryUrls.isEmpty() ? networkResolver : NanopubResolver.forRegistries(registryUrls);
+        NanopubResolver network;
+        if (testRegistry) {
+            // One lookup over all of them: a nanopublication that only the test registry has
+            // is then not reported as missing first.
+            List<String> urls = new ArrayList<>(registryUrls.isEmpty() ? NanopubServerUtils.getRegistryServerList() : registryUrls);
+            urls.add(PublishNanopub.TEST_SERVER_URL);
+            network = NanopubResolver.forRegistries(urls);
+        } else {
+            network = registryUrls.isEmpty() ? networkResolver : NanopubResolver.forRegistries(registryUrls);
+        }
         NanopubResolver local = LocalNanopubs.resolver(templateFiles, network);
         // The nanopublications that requests name by a file, by their URIs.
         Map<String, Nanopub> named = new HashMap<>();

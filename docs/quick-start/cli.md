@@ -65,7 +65,7 @@ file `comment.json`:
 ```
 np fill -o comment.trig comment.json
 np sign comment.trig
-np publish -u https://test.registry.knowledgepixels.com/ signed.comment.trig
+np publish --test signed.comment.trig
 ```
 
 `fill` writes the nanopublication, `sign` writes the signed one to `signed.comment.trig`, and
@@ -84,7 +84,7 @@ changes nothing; [below](#on-the-live-network) is what it means on the live netw
 it:
 
 ```
-np get -u https://test.registry.knowledgepixels.com/ -o fetched.trig RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM
+np get --test -o fetched.trig RA7Ugi4Ku8ZR5qK8GQZg6nlnO_9nRcQjeIgMYSiiXUvGM
 np check fetched.trig
 ```
 
@@ -126,19 +126,19 @@ Then fill, sign and publish as before:
 ```
 np fill -o comment2.trig next.json
 np sign comment2.trig
-np publish -u https://test.registry.knowledgepixels.com/ signed.comment2.trig
+np publish --test signed.comment2.trig
 ```
 
 The new nanopublication links to the first one with `npx:supersedes`, and the query of step 5 now
 lists it in place of the first one. The first one is still there: `np get` returns it as before.
 
 `supersede` takes the URI of the first version too, but `np fill` then has to retrieve it, and the
-first version is on the test registry only. For the URI, name that registry with `-u`, and a
-registry that has the template as well, as [Filling a Template](#filling-a-template) describes.
+first version is on the test registry only. For the URI, give `--test` to `np fill` too, as
+[Filling a Template](#filling-a-template) describes.
 
 ### On the live network
 
-Without `-u` and `NANOPUB_QUERY_INSTANCES`, the same commands use the live network. Two things
+Without `--test` and `NANOPUB_QUERY_INSTANCES`, the same commands use the live network. Two things
 differ there:
 
 - **Nothing can be deleted.** The registries copy from each other and keep what they have. A new
@@ -415,6 +415,10 @@ Usage: np fill [options] requests
       URI, or a file that holds it
     --sign
       Sign the nanopubs, as the sign command does
+    --test
+      Retrieve nanopubs from the test registry
+      (https://test.registry.knowledgepixels.com/) too; it is asked after the
+      default registries or those of -u
       Default: false
     -c
       The IRI of the creator, typically an ORCID IRI; overrides the one of the
@@ -647,15 +651,23 @@ as the value. A file name is taken from the directory the command is run in.
 np fill -o new-version.trig request.json
 ```
 
-For a nanopublication that is on other registries than the default ones, such as a test registry,
-name the registries with `-u`. They are asked in place of the default ones, also for the
-templates, so name a registry that has the templates as well:
+For a nanopublication that is on the test registry, give `--test`. The test registry
+(`https://test.registry.knowledgepixels.com/`) is then asked too, after the default ones, which
+have the templates:
 
 ```
-np fill -u https://test.registry.knowledgepixels.com/ -u https://registry.knowledgepixels.com/ request.json
+np fill --test request.json
 ```
 
-`np get` takes `-u` in the same way, and `np publish` takes it for the registry to publish to. The
+For a nanopublication that is on other registries, name them with `-u`. They are asked in place of
+the default ones, also for the templates, so name a registry that has the templates as well:
+
+```
+np fill -u https://registry.example.org/ -u https://registry.knowledgepixels.com/ request.json
+```
+
+`np get` and `np publish` take `--test` and `-u` too. `np get --test` asks the test registry in
+place of the default ones, and `np publish --test` publishes to the test registry. The
 environment variable `NANOPUB_REGISTRY_INSTANCES` sets the registries for all commands: a list of
 URLs separated by spaces, which replaces the default registries.
 
