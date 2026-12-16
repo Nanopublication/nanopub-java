@@ -1,3 +1,13 @@
+## [1.107.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.106.0...nanopub-1.107.0) (2026-12-16)
+
+### Features
+
+* **query:** ask the test query service with --test ([e3da2fa](https://github.com/Nanopublication/nanopub-java/commit/e3da2fae584d7ddca75244adebb4caa36f6978a8))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([c1434e4](https://github.com/Nanopublication/nanopub-java/commit/c1434e4900eaa74c9e4bdbcf91713ec57702edb2))
+
 ## [1.106.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.105.0...nanopub-1.106.0) (2026-12-16)
 
 ### Features
