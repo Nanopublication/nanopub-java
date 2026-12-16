@@ -107,4 +107,25 @@ public class RunQueryTest {
         }
     }
 
+    @Test
+    void mainAsksTheTestInstanceWithTheTestOption() {
+        String before = System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            System.clearProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            queryCall.when(() -> QueryCall.run(Mockito.any(QueryRef.class))).thenReturn(answer("text/csv", "a\n"));
+
+            captureStandardOutput(() -> RunQuery.main(new String[]{QUERY_ID}));
+            assertEquals(null, System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+
+            captureStandardOutput(() -> RunQuery.main(new String[]{"--test", QUERY_ID}));
+            assertEquals(QueryCall.TEST_INSTANCE_URL, System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+        } finally {
+            if (before == null) {
+                System.clearProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            } else {
+                System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, before);
+            }
+        }
+    }
+
 }

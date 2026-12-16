@@ -24,6 +24,9 @@ public class RunQuery extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-p", description = "Parameters in the form: key1=val1 ke2=val2 ...")
     private List<String> params;
 
+    @com.beust.jcommander.Parameter(names = "--test", description = "Ask the test query service (" + QueryCall.TEST_INSTANCE_URL + ") instead of the default ones")
+    private boolean testInstance;
+
     /**
      * Main method to run the query service.
      *
@@ -46,6 +49,10 @@ public class RunQuery extends CliRunner {
      * a CONSTRUCT query as Turtle.
      */
     private void run() throws FailedApiCallException, APINotReachableException, NotEnoughAPIInstancesException {
+        if (testInstance) {
+            // The property takes precedence over the environment variable and over discovery.
+            System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, QueryCall.TEST_INSTANCE_URL);
+        }
         Multimap<String, String> paramMap = prepareParamsMap(params);
         QueryRef queryRef = new QueryRef(queryId, paramMap);
         PrintWriter out = new PrintWriter(System.out);
