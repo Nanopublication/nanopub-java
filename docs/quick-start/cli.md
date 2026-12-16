@@ -259,6 +259,21 @@ public_key: /Users/name/.nanopub/id_rsa.pub
 private_key: /Users/name/.nanopub/id_rsa
 ```
 
+`orcid_id` is the IRI of the signer. It is typically an ORCID IRI, and it can be any other IRI.
+
+With `-s`, `mkkeys` writes the profile file too, so that it need not be written by hand:
+
+```np mkkeys -s https://orcid.org/0009-0008-3635-347X```
+
+The profile goes to `~/.nanopub/profile.yaml`, or to the file given with `--profile`. To make a
+key and a profile for another signer, name both files:
+
+```np mkkeys -f keys/alice -s https://example.org/people/alice --profile alice.yaml```
+
+The profile names the key files by their full paths, so it can be used from any folder, as in
+`np sign --profile alice.yaml`. A profile file that exists is not written over, and no key files
+are made then.
+
 ### Checking the key against the network
 
 Signing with a key that no introduction declares for your ORCID produces a nanopublication that is

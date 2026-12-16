@@ -2,13 +2,19 @@ package org.nanopub.extra.security;
 
 import com.beust.jcommander.ParameterException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.nanopub.CliRunner;
+import org.nanopub.NanopubProfile;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.util.Objects;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,6 +113,40 @@ class MakeKeysTest {
         assertThrows(FileAlreadyExistsException.class, () -> MakeKeys.make(pathAndFileName, SignatureAlgorithm.RSA));
 
         publicKey.delete();
+    }
+
+    @Test
+    void makeWritesAProfileThatSigningCanUse(@TempDir File tempDir) throws Exception {
+        File profileFile = new File(tempDir, "alice.yaml");
+        String signer = "https://example.org/people/alice";
+        MakeKeys.make(new File(tempDir, "keys/alice").getPath(), SignatureAlgorithm.RSA, signer, profileFile);
+
+        NanopubProfile profile = new NanopubProfile(profileFile.getPath());
+        assertEquals(signer, profile.getOrcidId());
+        assertEquals(new File(tempDir, "keys/alice_rsa").getAbsolutePath(), profile.getPrivateKeyPath());
+        assertTrue(new File(profile.getPrivateKeyPath()).isAbsolute());
+        // The key files that the profile names can be loaded.
+        assertNotNull(SignNanopub.loadKey(profile.getPrivateKeyPath(), SignatureAlgorithm.RSA).getPrivate());
+        assertTrue(Files.readString(profileFile.toPath()).contains("public_key: " + profile.getPrivateKeyPath() + ".pub"));
+    }
+
+    @Test
+    void makeDoesNotWriteOverAProfile(@TempDir File tempDir) throws IOException {
+        File profileFile = new File(tempDir, "alice.yaml");
+        Files.writeString(profileFile.toPath(), "orcid_id: https://example.org/people/someone-else\n");
+
+        assertThrows(FileAlreadyExistsException.class, () -> MakeKeys.make(new File(tempDir, "alice").getPath(), SignatureAlgorithm.RSA, "https://example.org/people/alice", profileFile));
+        // Nothing was created, and the profile is as it was.
+        assertFalse(new File(tempDir, "alice_rsa").exists());
+        assertEquals("https://example.org/people/someone-else", new NanopubProfile(profileFile.getPath()).getOrcidId());
+    }
+
+    @Test
+    void makeNeedsAnIriForTheSigner(@TempDir File tempDir) {
+        File profileFile = new File(tempDir, "alice.yaml");
+        assertThrows(IllegalArgumentException.class, () -> MakeKeys.make(new File(tempDir, "alice").getPath(), SignatureAlgorithm.RSA, "alice", profileFile));
+        assertFalse(new File(tempDir, "alice_rsa").exists());
+        assertFalse(profileFile.exists());
     }
 
 }
