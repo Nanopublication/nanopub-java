@@ -332,6 +332,13 @@ public class QueryCall {
      */
     public static final String QUERY_INSTANCES_ENV = "NANOPUB_QUERY_INSTANCES";
 
+    /**
+     * The query API instance of the test network. It answers over the nanopublications of the
+     * test registry, and it takes the query templates from the network.
+     */
+    // TODO Make this dynamic/configurable, as the test registry (issue #275):
+    public static final String TEST_INSTANCE_URL = "https://test.query.knowledgepixels.com/";
+
     private static List<String> checkedApiInstances;
 
     /**

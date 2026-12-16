@@ -97,8 +97,7 @@ themselves published as nanopublications. This one lists the latest nanopublicat
 here asked of the test query service, which has yours some seconds after it is published:
 
 ```
-NANOPUB_QUERY_INSTANCES=https://test.query.knowledgepixels.com/ \
-  np query RA3MHN9nl1Erz9W-1HpyNp2CSJBQ2uS5vlSDLARla45w4/get-latest-nanopubs-by-user \
+np query --test RA3MHN9nl1Erz9W-1HpyNp2CSJBQ2uS5vlSDLARla45w4/get-latest-nanopubs-by-user \
   -p user=https://orcid.org/0000-0002-1825-0097
 ```
 
@@ -138,7 +137,7 @@ first version is on the test registry only. For the URI, give `--test` to `np fi
 
 ### On the live network
 
-Without `--test` and `NANOPUB_QUERY_INSTANCES`, the same commands use the live network. Two things
+Without `--test`, the same commands use the live network. Two things
 differ there:
 
 - **Nothing can be deleted.** The registries copy from each other and keep what they have. A new
@@ -671,8 +670,9 @@ place of the default ones, and `np publish --test` publishes to the test registr
 environment variable `NANOPUB_REGISTRY_INSTANCES` sets the registries for all commands: a list of
 URLs separated by spaces, which replaces the default registries.
 
-`NANOPUB_QUERY_INSTANCES` does the same for the query services that `np query` asks, as in step 5
-of [A First Nanopublication](#a-first-nanopublication). Code that uses the library can set both
+`NANOPUB_QUERY_INSTANCES` does the same for the query services that `np query` asks. `np query
+--test` asks the test query service (`https://test.query.knowledgepixels.com/`), as in step 5 of
+[A First Nanopublication](#a-first-nanopublication). Code that uses the library can set both
 as system properties instead, `nanopub.registry.instances` and `nanopub.query.instances`, which
 take precedence over the environment variables.
 
