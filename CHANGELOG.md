@@ -1,3 +1,13 @@
+## [1.107.1](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.107.0...nanopub-1.107.1) (2026-12-17)
+
+### Bug Fixes
+
+* **templates:** match a relation placeholder without taking a later statement's triple ([884675d](https://github.com/Nanopublication/nanopub-java/commit/884675d084c063e00f557c29db55cc40f5b68454)), closes [#278](https://github.com/Nanopublication/nanopub-java/issues/278)
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([7c6364d](https://github.com/Nanopublication/nanopub-java/commit/7c6364de75d14291703b730896b0fc34581eaa3f))
+
 ## [1.107.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.106.0...nanopub-1.107.0) (2026-12-16)
 
 ### Features
