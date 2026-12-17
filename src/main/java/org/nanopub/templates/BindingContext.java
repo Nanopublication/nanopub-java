@@ -285,6 +285,32 @@ public class BindingContext implements Serializable {
     }
 
     /**
+     * Takes a copy of the bindings made since a mark, to return to with {@link #replay(Map)}
+     * once they are rolled back.
+     *
+     * @param mark the mark as {@link #mark()} returned it
+     * @return the bindings, in the order they were made
+     */
+    Map<IRI, Value> getBindingsSince(int mark) {
+        Map<IRI, Value> since = new LinkedHashMap<>();
+        for (IRI key : journal.subList(mark, journal.size())) since.put(key, bindings.get(key));
+        return since;
+    }
+
+    /**
+     * Makes bindings again that were rolled back, without checking them anew. Unlike
+     * {@link #restore(Map)} this leaves the marks taken before them valid.
+     *
+     * @param since the bindings as {@link #getBindingsSince(int)} returned them, with the
+     *              context rolled back to the same mark
+     */
+    void replay(Map<IRI, Value> since) {
+        for (Map.Entry<IRI, Value> e : since.entrySet()) {
+            if (bindings.put(e.getKey(), e.getValue()) == null) journal.add(e.getKey());
+        }
+    }
+
+    /**
      * Returns the RDF value a position of a template statement stands for under the current
      * bindings: the bound value of a placeholder, a fixed value as the template gives it, an
      * IRI in the namespace of this nanopublication for a local resource, and the URIs of the

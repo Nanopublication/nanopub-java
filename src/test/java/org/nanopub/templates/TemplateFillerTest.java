@@ -815,4 +815,40 @@ class TemplateFillerTest {
         assertEquals(triples(np.getAssertion(), np), triples(reread.getAssertion(), reread));
     }
 
+    @Test
+    void valuesAreReadBackWhereARelationCanBeTheFixedPredicateOfALaterStatement() throws Exception {
+        TemplateBuilder t = new TemplateBuilder();
+        IRI target = t.declare("target", NTEMPLATE.URI_PLACEHOLDER);
+        t.statement(EX_THING, RDFS.LABEL, t.declare("name", NTEMPLATE.LITERAL_PLACEHOLDER));
+        IRI relation = t.declare("relation", NTEMPLATE.RESTRICTED_CHOICE_PLACEHOLDER);
+        for (String option : List.of("agreesWith", "supports", "underminedBy")) t.add(relation, NTEMPLATE.POSSIBLE_VALUE, vf.createIRI("http://example.com/" + option));
+        t.statement(EX_THING, relation, target, NTEMPLATE.OPTIONAL_STATEMENT);
+        t.statement(EX_THING, vf.createIRI("http://example.com/replyTo"), target, NTEMPLATE.OPTIONAL_STATEMENT);
+        t.statement(EX_THING, vf.createIRI("http://example.com/supports"), t.declare("evidence", NTEMPLATE.URI_PLACEHOLDER),
+                NTEMPLATE.OPTIONAL_STATEMENT, NTEMPLATE.REPEATABLE_STATEMENT);
+        register(t);
+
+        String ns = "http://example.com/";
+        List<Map<String, String>> cases = List.of(
+                Map.of("name", "x", "relation", ns + "agreesWith", "target", ns + "t", "evidence", ns + "e"),
+                Map.of("name", "x", "relation", ns + "underminedBy", "target", ns + "t", "evidence", ns + "e"),
+                Map.of("name", "x", "relation", ns + "underminedBy", "target", ns + "t", "evidence", ns + "e1", "evidence__1", ns + "e2"),
+                Map.of("name", "x", "relation", ns + "underminedBy", "target", ns + "t"),
+                Map.of("name", "x", "relation", ns + "supports", "target", ns + "t"),
+                Map.of("name", "x", "evidence", ns + "e"),
+                Map.of("name", "x", "evidence", ns + "e1", "evidence__1", ns + "e2"));
+        for (Map<String, String> values : cases) {
+            FillRequest request = request(TemplateBuilder.NP_URI);
+            values.forEach(request::set);
+            Nanopub np = fill(request);
+
+            ComplianceReport report = new TemplateComplianceChecker(resolver).check(np);
+            assertTrue(report.isCompliant(), values + ": " + report.getIssues());
+            FillRequest readBack = FillRequest.of(report);
+            assertEquals(values, readBack.getValues().toParams());
+            Nanopub again = fill(readBack);
+            assertEquals(triples(np.getAssertion(), np), triples(again.getAssertion(), again));
+        }
+    }
+
 }

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Timeout;
 import org.nanopub.vocabulary.NTEMPLATE;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -217,6 +218,150 @@ class TemplateMatcherTest {
         assertEquals(any, m.getMatches().get(0).statement());
         assertEquals(List.of(required), m.getMissingStatements());
         assertEquals(List.of(), m.getUnusedTriples());
+    }
+
+    private static final IRI SUPPORTS = ex("supports");
+    private static final IRI REPLY_TO = ex("replyTo");
+
+    // A statement with a relation to a target, where the relation can be the fixed predicate of
+    // a later statement (issue #278). All are optional, and the last is repeatable:
+    //   st1: subject ?relation ?target
+    //   st2: subject replyTo ?target
+    //   st3: subject supports ?evidence
+    private static Template relationTemplate() throws Exception {
+        TemplateBuilder b = new TemplateBuilder();
+        IRI relation = b.declare("relation", NTEMPLATE.RESTRICTED_CHOICE_PLACEHOLDER);
+        for (IRI option : List.of(SUPPORTS, ex("agreesWith"), ex("underminedBy"))) b.add(relation, NTEMPLATE.POSSIBLE_VALUE, option);
+        IRI target = b.declare("target", NTEMPLATE.URI_PLACEHOLDER);
+        b.statement(SUBJECT, relation, target, NTEMPLATE.OPTIONAL_STATEMENT);
+        b.statement(SUBJECT, REPLY_TO, target, NTEMPLATE.OPTIONAL_STATEMENT);
+        b.statement(SUBJECT, SUPPORTS, b.declare("evidence", NTEMPLATE.URI_PLACEHOLDER), NTEMPLATE.OPTIONAL_STATEMENT, NTEMPLATE.REPEATABLE_STATEMENT);
+        return b.build();
+    }
+
+    private static List<IRI> statementsOf(TemplateMatch match) {
+        return match.getMatches().stream().map(TemplateMatch.StatementMatch::statement).toList();
+    }
+
+    @Test
+    void placeholderPredicateLeavesTheTripleToALaterFixedOne() throws Exception {
+        // The triples are tried in sorted order. The first relation comes before "supports" and
+        // the second after it, which must not matter.
+        for (String relation : List.of("agreesWith", "underminedBy")) {
+            TemplateBuilder b = new TemplateBuilder();
+            IRI target = b.declare("target", NTEMPLATE.URI_PLACEHOLDER);
+            IRI st1 = b.statement(SUBJECT, b.declare("relation", NTEMPLATE.URI_PLACEHOLDER), target);
+            IRI st2 = b.statement(SUBJECT, SUPPORTS, b.declare("evidence", NTEMPLATE.URI_PLACEHOLDER));
+            Template t = b.build();
+
+            TemplateMatch m = match(t, triple(SUBJECT, SUPPORTS, ex("e")), triple(SUBJECT, ex(relation), ex("t")));
+            assertTrue(m.isComplete(), relation);
+            assertEquals(ex(relation), m.getContext().get(local("relation")));
+            assertEquals(ex("t"), m.getContext().get(local("target")));
+            assertEquals(ex("e"), m.getContext().get(local("evidence")));
+            // Whatever order they were found in, the matches are in template order:
+            assertEquals(List.of(st1, st2), statementsOf(m));
+        }
+    }
+
+    @Test
+    void sharedPlaceholderIsNotBoundByTheTripleOfALaterStatement() throws Exception {
+        Template t = relationTemplate();
+        // In template order, the first statement would bind the target to a piece of evidence,
+        // and the second one could then not take its triple.
+        TemplateMatch m = match(t, triple(SUBJECT, SUPPORTS, ex("e1")), triple(SUBJECT, SUPPORTS, ex("e2")), triple(SUBJECT, REPLY_TO, ex("t")));
+        assertTrue(m.isComplete());
+        assertNull(m.getContext().get(local("relation")));
+        assertEquals(ex("t"), m.getContext().get(local("target")));
+        assertEquals(ex("e1"), m.getContext().get(local("evidence")));
+        assertEquals(ex("e2"), m.getContext().get(local("evidence__1")));
+        assertEquals(List.of(local("st1")), m.getUnmatchedStatements());
+    }
+
+    @Test
+    void completeMatchThatWouldGiveOtherTriplesIsNotTaken() throws Exception {
+        // In template order, the first statement takes this triple, and the match is complete.
+        // But with a value for the target, the second statement would not have been left out.
+        TemplateMatch m = match(relationTemplate(), triple(SUBJECT, SUPPORTS, ex("e")));
+        assertTrue(m.isComplete());
+        assertEquals(Map.of(local("evidence"), ex("e")), valuesOf(m));
+        assertEquals(List.of(local("st3")), statementsOf(m));
+        assertEquals(List.of(local("st1"), local("st2")), m.getUnmatchedStatements());
+    }
+
+    @Test
+    void completeMatchInTemplateOrderIsKeptIfItGivesTheSameTriples() throws Exception {
+        // Both orders give a complete match here, and nothing speaks against the first one.
+        TemplateBuilder b = new TemplateBuilder();
+        IRI st1 = b.statement(SUBJECT, b.declare("relation", NTEMPLATE.URI_PLACEHOLDER), b.declare("target", NTEMPLATE.URI_PLACEHOLDER),
+                NTEMPLATE.OPTIONAL_STATEMENT);
+        IRI st2 = b.statement(SUBJECT, SUPPORTS, b.declare("evidence", NTEMPLATE.URI_PLACEHOLDER), NTEMPLATE.OPTIONAL_STATEMENT);
+        TemplateMatch m = match(b.build(), triple(SUBJECT, SUPPORTS, ex("e")));
+        assertTrue(m.isComplete());
+        assertEquals(List.of(st1), statementsOf(m));
+        assertEquals(List.of(st2), m.getUnmatchedStatements());
+    }
+
+    @Test
+    void tripleThatTwoStatementsGiveIsNoReasonToMatchAnew() throws Exception {
+        // The second statement is without a triple, but would only give the one that is there.
+        TemplateBuilder b = new TemplateBuilder();
+        IRI target = b.declare("target", NTEMPLATE.URI_PLACEHOLDER);
+        IRI st1 = b.statement(SUBJECT, b.declare("relation", NTEMPLATE.URI_PLACEHOLDER), target, NTEMPLATE.OPTIONAL_STATEMENT);
+        b.statement(SUBJECT, SUPPORTS, target, NTEMPLATE.OPTIONAL_STATEMENT);
+        TemplateMatch m = match(b.build(), triple(SUBJECT, SUPPORTS, ex("t")));
+        assertTrue(m.isComplete());
+        assertEquals(List.of(st1), statementsOf(m));
+        assertEquals(SUPPORTS, m.getContext().get(local("relation")));
+    }
+
+    @Test
+    void optionalMemberThatWouldNotBeLeftOutCounts() throws Exception {
+        // The group takes the triple of the last statement as its first member. Its second,
+        // optional member has no triple then, but would have all its values.
+        TemplateBuilder b = new TemplateBuilder();
+        IRI relation = b.declare("relation", NTEMPLATE.URI_PLACEHOLDER);
+        IRI target = b.declare("target", NTEMPLATE.URI_PLACEHOLDER);
+        b.group("group", new Object[][]{{SUBJECT, relation, target}, {SUBJECT, REPLY_TO, target, true}}, NTEMPLATE.OPTIONAL_STATEMENT);
+        IRI last = b.statement(SUBJECT, SUPPORTS, b.declare("evidence", NTEMPLATE.URI_PLACEHOLDER), NTEMPLATE.OPTIONAL_STATEMENT);
+        TemplateMatch m = match(b.build(), triple(SUBJECT, SUPPORTS, ex("e")));
+        assertTrue(m.isComplete());
+        assertEquals(List.of(last), statementsOf(m));
+        assertEquals(Map.of(local("evidence"), ex("e")), valuesOf(m));
+    }
+
+    @Test
+    void matchInTemplateOrderStandsIfNoneIsComplete() throws Exception {
+        Template t = relationTemplate();
+        BindingContext context = BindingContext.forNewNanopub(t, NS, CREATOR);
+        int mark = context.mark();
+        Statement foreign = triple(SUBJECT, RDFS.SEEALSO, ex("elsewhere"));
+        TemplateMatch m = new TemplateMatcher(t).match(List.of(triple(SUBJECT, SUPPORTS, ex("e")), foreign), context);
+        assertFalse(m.isComplete());
+        assertEquals(List.of(foreign), m.getUnusedTriples());
+        assertEquals(List.of(local("st1")), statementsOf(m));
+        // The context holds the values of the match returned, not of the one tried after it:
+        assertEquals(Map.of(local("relation"), SUPPORTS, local("target"), ex("e")), valuesOf(m));
+        // A mark taken before is still good, and what was bound before it stays:
+        context.rollback(mark);
+        assertEquals(Map.of(NTEMPLATE.CREATOR_PLACEHOLDER, CREATOR), context.getBindings());
+    }
+
+    @Test
+    void literalAsPredicateMatchesNothing() throws Exception {
+        TemplateBuilder b = new TemplateBuilder();
+        IRI wrong = local("wrong");
+        b.add(b.templateNode, NTEMPLATE.HAS_STATEMENT, wrong).add(wrong, RDF.SUBJECT, SUBJECT).add(wrong, RDF.PREDICATE, lit("p")).add(wrong, RDF.OBJECT, lit("x"));
+        IRI other = b.statement(SUBJECT, PREDICATE, lit("y"));
+        TemplateMatch m = match(b.build(), triple(SUBJECT, PREDICATE, lit("x")));
+        assertEquals(Set.of(wrong, other), Set.copyOf(m.getMissingStatements()));
+    }
+
+    // The values of the placeholders, without the fixed positions and the creator.
+    private static Map<IRI, Value> valuesOf(TemplateMatch match) {
+        Map<IRI, Value> values = new HashMap<>(match.getContext().getBindings());
+        values.keySet().removeIf(key -> !match.getTemplate().isPlaceholder(key));
+        return values;
     }
 
     // ---------- grouped statements ----------
