@@ -128,4 +128,59 @@ public class RunQueryTest {
         }
     }
 
+    // ---------- short names ----------
+
+    private static final String SPACE = "https://w3id.org/spaces/example";
+    private static final String NAMES_HEADER = "name,query,source,np,date\n";
+    private static final String NAME_ROW = "test-query,https://w3id.org/np/" + QUERY_ID + ",pinned,https://w3id.org/np/RA0000000000000000000000000000000000000000009,2026-01-01T00:00:00Z\n";
+
+    private static boolean isNamesQuery(QueryRef ref) {
+        return ref != null && QueryNames.GET_NAMED_QUERIES_OF_SPACE.equals(ref.getQueryId());
+    }
+
+    @Test
+    void mainRunsTheQueryThatAShortNameStandsFor() {
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery)))
+                    .thenAnswer(call -> answer("text/csv", NAMES_HEADER + NAME_ROW));
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(ref -> ref != null && QUERY_ID.equals(ref.getQueryId()))))
+                    .thenAnswer(call -> answer("text/csv", "np,label\nhttps://example.org/np1,Label 1\n"));
+
+            String printed = captureStandardOutput(() -> RunQuery.main(new String[]{"--import-space", "example", "-p", "a=1", "test-query"}));
+
+            // Only the answer of the query is printed to standard output.
+            assertEquals("\"np\",\"label\"\n\"https://example.org/np1\",\"Label 1\"\n", printed);
+            queryCall.verify(() -> QueryCall.run(Mockito.argThat(ref -> isNamesQuery(ref)
+                    && SPACE.equals(ref.getParams().get("space").iterator().next())
+                    && "test-query".equals(ref.getParams().get("name").iterator().next()))));
+            queryCall.verify(() -> QueryCall.run(Mockito.argThat(ref -> QUERY_ID.equals(ref.getQueryId())
+                    && "1".equals(ref.getParams().get("a").iterator().next()))));
+        }
+    }
+
+    @Test
+    void mainPrintsTheShortNamesOfASpace() {
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery)))
+                    .thenAnswer(call -> answer("text/csv", NAMES_HEADER + NAME_ROW));
+
+            String printed = captureStandardOutput(() -> RunQuery.main(new String[]{"--names-of", SPACE}));
+
+            assertEquals("Short names of the space <" + SPACE + ">:\n  test-query  <https://w3id.org/np/" + QUERY_ID + ">  (pinned)\n", printed);
+            queryCall.verify(() -> QueryCall.run(Mockito.any(QueryRef.class)), Mockito.times(1));
+        }
+    }
+
+    @Test
+    void mainSaysThatASpaceGivesNoShortNames() {
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery)))
+                    .thenAnswer(call -> answer("text/csv", NAMES_HEADER));
+
+            String printed = captureStandardOutput(() -> RunQuery.main(new String[]{"--names-of", "example"}));
+
+            assertEquals("The space <" + SPACE + "> gives no short names to queries.\n", printed);
+        }
+    }
+
 }

@@ -18,6 +18,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,9 @@ import java.util.regex.Pattern;
  *       publication info. A template is named by one of its versions, which is then the one
  *       used, or by its version-independent IRI, for which its latest version is used (see
  *       {@link TemplateFiller});</li>
+ *   <li>{@code import-space}, the space whose short names can be used for templates in
+ *       place of their IRIs, such as {@code evidence-item} (see {@link TemplateNames}). A
+ *       form does not know this parameter, nor short names;</li>
  *   <li>{@code template-version=latest}, to use the latest version of the assertion template
  *       in place of the version that {@code template} names;</li>
  *   <li>{@code param_<name>}, the value of a placeholder of the assertion template;
@@ -128,7 +132,8 @@ public class FillRequest implements Serializable {
             Map.entry("values-from-query", "values are not read from a query; give them as parameters"),
             Map.entry("values-from-query-mapping", "values are not read from a query; give them as parameters"));
 
-    private final String template;
+    private String template;
+    private String importSpace;
     private boolean latestTemplateVersion;
     private final TemplateValues values = new TemplateValues();
     private String provenanceTemplate;
@@ -162,6 +167,49 @@ public class FillRequest implements Serializable {
      */
     public String getTemplate() {
         return template;
+    }
+
+    /**
+     * Sets the space whose short names the request can use for its templates in place of
+     * their IRIs (see {@link TemplateNames}).
+     *
+     * @param importSpace the IRI of the space, or its path in the namespace of spaces; or
+     *                      null for none
+     * @return this object
+     */
+    public FillRequest setImportSpace(String importSpace) {
+        this.importSpace = importSpace == null || importSpace.isBlank() ? null : importSpace;
+        return this;
+    }
+
+    /**
+     * @return the space whose short names the request can use, or null if not given
+     */
+    public String getImportSpace() {
+        return importSpace;
+    }
+
+    /**
+     * Replaces each template of the request, of the assertion, of the provenance and of the
+     * publication info, by what the given function gives for its ID. The values that are
+     * given for a template stay with it. This is how a short name is replaced by the IRI it
+     * stands for ({@link TemplateNames}).
+     *
+     * @param replacement gives the new ID for the ID of a template, or the same ID to keep it
+     * @return this object
+     */
+    public FillRequest replaceTemplates(UnaryOperator<String> replacement) {
+        template = replacement.apply(template);
+        if (provenanceTemplate != null) provenanceTemplate = replacement.apply(provenanceTemplate);
+        Map<String, TemplateValues> replaced = new LinkedHashMap<>();
+        for (Map.Entry<String, TemplateValues> e : pubinfo.entrySet()) {
+            TemplateValues values = replaced.putIfAbsent(replacement.apply(e.getKey()), e.getValue());
+            // Two templates that become the same one: their values go together.
+            if (values != null) e.getValue().copyTo(values);
+        }
+        pubinfo.clear();
+        pubinfo.putAll(replaced);
+        return this;
     }
 
     /**
@@ -587,6 +635,7 @@ public class FillRequest implements Serializable {
     public Map<String, String> toParams() {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("template", template);
+        if (importSpace != null) params.put("import-space", importSpace);
         if (latestTemplateVersion) params.put("template-version", "latest");
         values.toParams().forEach((name, text) -> params.put("param_" + name, text));
         if (provenanceTemplate != null) params.put("prtemplate", provenanceTemplate);
@@ -664,6 +713,8 @@ public class FillRequest implements Serializable {
                 request.setCreatorName(value);
             } else if (key.equals("space")) {
                 request.setSpace(value);
+            } else if (key.equals("import-space")) {
+                request.setImportSpace(value);
             } else if (key.equals("namespace")) {
                 request.setNamespace(value);
             } else if (key.equals("template-version")) {
