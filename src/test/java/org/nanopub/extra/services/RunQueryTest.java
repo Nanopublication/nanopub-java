@@ -1,24 +1,44 @@
 package org.nanopub.extra.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpVersion;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.message.BasicHttpResponse;
 import org.apache.http.message.BasicStatusLine;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 
 public class RunQueryTest {
+
+    private Function<String, QueryTemplate> loaderBefore;
+
+    // No test retrieves a query from the network. A query is unknown unless a test says which
+    // parameters it has.
+    @BeforeEach
+    void useNoNetworkForTheParametersOfAQuery() {
+        loaderBefore = RunQuery.templateLoader;
+        RunQuery.templateLoader = id -> null;
+    }
+
+    @AfterEach
+    void restoreTheLoader() {
+        RunQuery.templateLoader = loaderBefore;
+    }
 
     @Test
     void noParametersTest() {
@@ -180,6 +200,109 @@ public class RunQueryTest {
             String printed = captureStandardOutput(() -> RunQuery.main(new String[]{"--names-of", "example"}));
 
             assertEquals("The space <" + SPACE + "> gives no short names to queries.\n", printed);
+        }
+    }
+
+    // ---------- parameters of the query ----------
+
+    /**
+     * A query with the given placeholders, as the SPARQL of the query names them.
+     */
+    private static QueryTemplate queryWith(String... placeholders) {
+        QueryTemplate template = Mockito.mock(QueryTemplate.class);
+        Mockito.when(template.getQueryId()).thenReturn(QUERY_ID);
+        Mockito.when(template.getPlaceholdersList()).thenReturn(List.of(placeholders));
+        return template;
+    }
+
+    @Test
+    void aRequiredSpaceParameterTakesTheImportedSpace() throws Exception {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        RunQuery.completeParams(queryWith("__name_multi", "_space_multi_iri"), params, SPACE);
+        assertEquals(List.of(SPACE), List.copyOf(params.get("space")));
+        assertEquals(1, params.size());
+    }
+
+    @Test
+    void aGivenSpaceParameterIsKept() throws Exception {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        params.put("space", "https://w3id.org/spaces/other");
+        RunQuery.completeParams(queryWith("_space_iri"), params, SPACE);
+        assertEquals(List.of("https://w3id.org/spaces/other"), List.copyOf(params.get("space")));
+    }
+
+    @Test
+    void anOptionalSpaceParameterIsNotFilled() throws Exception {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        RunQuery.completeParams(queryWith("__space_iri"), params, SPACE);
+        assertTrue(params.isEmpty());
+    }
+
+    @Test
+    void aSpaceParameterForATextIsNotFilled() {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        assertThrows(RunQuery.MissingParameterException.class, () -> RunQuery.completeParams(queryWith("_space"), params, SPACE));
+        assertTrue(params.isEmpty());
+    }
+
+    @Test
+    void aQueryGivenByItsIdGetsNoDefault() {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        RunQuery.MissingParameterException ex = assertThrows(RunQuery.MissingParameterException.class,
+                () -> RunQuery.completeParams(queryWith("_space_multi_iri"), params, null));
+        assertTrue(ex.getMessage().contains("requires the parameter 'space'"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("-p space=..."), ex.getMessage());
+    }
+
+    @Test
+    void aMissingRequiredParameterIsReportedWithTheParametersOfTheQuery() {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        params.put("type", "https://example.org/Type");
+        RunQuery.MissingParameterException ex = assertThrows(RunQuery.MissingParameterException.class,
+                () -> RunQuery.completeParams(queryWith("__limit", "_text", "_type_multi_iri", "_user_iri"), params, null));
+        assertEquals("The query " + QUERY_ID + " requires the parameters 'text', 'user': give each as -p text=...\n"
+                + "Parameters of the query: limit (optional), text (required), type (required, can be given several times), user (required)",
+                ex.getMessage());
+    }
+
+    @Test
+    void aQueryThatCannotBeRetrievedIsRunWithTheParametersAsGiven() throws Exception {
+        Multimap<String, String> params = ArrayListMultimap.create();
+        params.put("a", "1");
+        RunQuery.completeParams(null, params, SPACE);
+        assertEquals(1, params.size());
+    }
+
+    @Test
+    void mainSendsTheImportedSpaceForARequiredSpaceParameter() {
+        RunQuery.templateLoader = id -> QUERY_ID.equals(id) ? queryWith("__name_multi", "_space_multi_iri") : null;
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery)))
+                    .thenAnswer(call -> answer("text/csv", NAMES_HEADER + NAME_ROW));
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(ref -> ref != null && QUERY_ID.equals(ref.getQueryId()))))
+                    .thenAnswer(call -> answer("text/csv", "name\nfind-things\n"));
+
+            String printed = captureStandardOutput(() -> RunQuery.main(new String[]{"--import-space", "example", "test-query"}));
+
+            assertEquals("\"name\"\n\"find-things\"\n", printed);
+            queryCall.verify(() -> QueryCall.run(Mockito.argThat(ref -> QUERY_ID.equals(ref.getQueryId())
+                    && List.of(SPACE).equals(List.copyOf(ref.getParams().get("space"))))));
+        }
+    }
+
+    @Test
+    void mainKeepsAGivenSpaceParameter() {
+        RunQuery.templateLoader = id -> queryWith("_space_multi_iri");
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery)))
+                    .thenAnswer(call -> answer("text/csv", NAMES_HEADER + NAME_ROW));
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(ref -> ref != null && QUERY_ID.equals(ref.getQueryId()))))
+                    .thenAnswer(call -> answer("text/csv", "name\n"));
+
+            captureStandardOutput(() -> RunQuery.main(new String[]{"--import-space", "example", "-p", "space=https://w3id.org/spaces/other", "test-query"}));
+
+            queryCall.verify(() -> QueryCall.run(Mockito.argThat(ref -> QUERY_ID.equals(ref.getQueryId())
+                    && List.of("https://w3id.org/spaces/other").equals(List.copyOf(ref.getParams().get("space"))))));
         }
     }
 

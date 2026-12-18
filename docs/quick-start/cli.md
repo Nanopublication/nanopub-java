@@ -710,9 +710,36 @@ standard error which query it runs, so the answer on standard output is not chan
 Query 'find-things' of the space <https://w3id.org/spaces/example>: RA.../find-things
 ```
 
+A query that is named this way can ask about the space itself. If it requires a parameter
+`space` that takes an IRI, and `-p` gives none, the imported space is used:
+
+```
+np query --import-space example named-things
+```
+
+```
+Parameter 'space' is not given: the imported space <https://w3id.org/spaces/example> is used
+```
+
+A value given as `-p space=...` is kept. An optional parameter `space` is not filled, and neither
+is one of a query that is given by its ID.
+
 `np query --names-of example` lists the short names that a space gives to queries. The names of
 templates and the names of queries are separate lists. With `--test`, the names are looked up on
 the test query service too.
+
+### Parameters of a query
+
+`np query` retrieves the query to see which parameters it has. If a required parameter has no
+value, the command asks no query service and says what is missing:
+
+```
+The query RA.../find-things requires the parameter 'text': give it as -p text=...
+Parameters of the query: limit (optional), text (required)
+```
+
+A query that cannot be retrieved, such as one that only a local registry has, is run with the
+parameters as given.
 
 ### Where the nanopublications come from
 
