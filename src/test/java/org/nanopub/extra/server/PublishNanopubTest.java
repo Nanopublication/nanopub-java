@@ -163,6 +163,24 @@ class PublishNanopubTest {
         verify(mockHttpClient).execute(any(HttpPost.class));
     }
 
+    @Test
+    void addressesOfAFewPublishedNanopubsAreListed() throws Exception {
+        stubRegistry(false);
+        PublishNanopub publisher = new PublishNanopub();
+
+        String first = publisher.publishNanopub(plainNanopub(), PUBLIC_REGISTRY_URL);
+        assertEquals(List.of(first), publisher.getListedUrls());
+
+        for (int i = 1; i < PublishNanopub.MAX_LISTED_NANOPUBS; i++) {
+            publisher.publishNanopub(plainNanopub(), PUBLIC_REGISTRY_URL);
+        }
+        assertEquals(PublishNanopub.MAX_LISTED_NANOPUBS, publisher.getListedUrls().size());
+
+        // A bulk run is not listed: its addresses would bury the summary.
+        publisher.publishNanopub(plainNanopub(), PUBLIC_REGISTRY_URL);
+        assertTrue(publisher.getListedUrls().isEmpty());
+    }
+
     /**
      * Records the backoff instead of spending it, so the retry tests stay fast.
      */

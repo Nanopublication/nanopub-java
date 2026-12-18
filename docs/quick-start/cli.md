@@ -69,8 +69,9 @@ np publish --test signed.comment.trig
 ```
 
 `fill` writes the nanopublication, `sign` writes the signed one to `signed.comment.trig`, and
-`publish` answers with `1 nanopub published at https://test.registry.knowledgepixels.com/`. The
-signed nanopublication has its final URI, which ends in a code that is calculated from its content.
+`publish` answers with `1 nanopub published at https://test.registry.knowledgepixels.com/` and the
+address of the nanopublication there. A run that publishes more than ten nanopublications does not
+list their addresses. The signed nanopublication has its final URI, which ends in a code that is calculated from its content.
 It is in the first line of the file:
 
 ```
@@ -426,7 +427,8 @@ Usage: np fill [options] requests
       With --sign: path and file name of key files, instead of those of the
       profile
     -o
-      Output file; standard output if not given
+      Output file; standard output if not given. With --sign, the URI of each 
+      nanopub that is written to the file is printed
     -s
       With --sign: the IRI of the signer, instead of the one of the profile
     -t
@@ -446,6 +448,9 @@ that `np sign` would take: those of the profile, or those given with `-k` and `-
 ```
 np fill --sign -o my-query.signed.trig request.json
 ```
+
+With `--sign` and `-o`, the command prints the URI of each nanopublication that it wrote to the
+file, one on each line.
 
 A request has the parameters of a link to the publishing form of Nanodash. It is given as such a
 link or its query string, or as a JSON object with the parameters as its members, or as the name

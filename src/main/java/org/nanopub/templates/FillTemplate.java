@@ -54,7 +54,7 @@ public class FillTemplate extends CliRunner {
     @com.beust.jcommander.Parameter(names = "--params-of", description = "Print the parameters of a template instead of filling one, and a request to fill in: the URI of the template, or a file that holds it")
     private String paramsOf;
 
-    @com.beust.jcommander.Parameter(names = "-o", description = "Output file; standard output if not given")
+    @com.beust.jcommander.Parameter(names = "-o", description = "Output file; standard output if not given. With --sign, the URI of each nanopub that is written to the file is printed")
     private File outputFile;
 
     @com.beust.jcommander.Parameter(names = "-t", description = "File with nanopubs to use instead of retrieving them: a template that is not published yet, or the nanopub named by supersede, override or derive; can be given several times")
@@ -229,7 +229,8 @@ public class FillTemplate extends CliRunner {
 
     /**
      * Sets the file the output is written to, in place of standard output or the stream set
-     * with {@link #setOutput(OutputStream)}.
+     * with {@link #setOutput(OutputStream)}. The URIs of the nanopublications that are signed
+     * and written to the file are then printed there, one on each line.
      *
      * @param outputFile the file, or null for none
      */
@@ -366,6 +367,13 @@ public class FillTemplate extends CliRunner {
             target.flush();
         } finally {
             closeOutput(target);
+        }
+        if (signing != null && outputFile != null) {
+            // The URI of a signed nanopublication is what the next step takes: to publish it,
+            // to retrieve it, or to refer to it. With an output file it is not on the screen
+            // otherwise. One line each, and nothing else, so that a script can take it as it is.
+            PrintStream uris = new PrintStream(out != null ? out : System.out, true, StandardCharsets.UTF_8);
+            for (Nanopub np : nanopubs) uris.println(np.getUri().stringValue());
         }
         return 0;
     }

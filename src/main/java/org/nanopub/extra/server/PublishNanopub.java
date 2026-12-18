@@ -133,6 +133,13 @@ public class PublishNanopub extends CliRunner {
     private String failureReason;
     private String lastRegistryFailure;
     private final List<String> registriesTried = new ArrayList<>();
+    private final List<String> publishedUrls = new ArrayList<>();
+
+    /**
+     * Up to how many nanopublications a run lists by their addresses. A bulk run publishes
+     * thousands, and their addresses would bury the summary.
+     */
+    static final int MAX_LISTED_NANOPUBS = 10;
 
     /**
      * How often one registry is asked before the next one is tried. A rate limit or a short
@@ -232,6 +239,11 @@ public class PublishNanopub extends CliRunner {
             publishedTotal += c;
             System.out.println(c + " nanopub" + (c == 1 ? "" : "s") + " published at " + s);
         }
+        // Where each of them is found now, which is what the next step takes: to look at one,
+        // to retrieve it, or to refer to it.
+        for (String url : getListedUrls()) {
+            System.out.println(url);
+        }
         if (failed) {
             // The counts above are per registry and are printed on a successful run too, so say
             // explicitly that this run did not get through its input, and where it stopped. Input
@@ -276,6 +288,16 @@ public class PublishNanopub extends CliRunner {
             stopBatch(currentInput == null ? String.valueOf(nanopub.getUri())
                     : currentInput + ", at nanopub " + nanopub.getUri(), null);
         }
+    }
+
+    /**
+     * The addresses of the nanopublications that were published, each at the registry that took
+     * it, for the summary of a run; none if there are more than {@link #MAX_LISTED_NANOPUBS}.
+     *
+     * @return the addresses, in the order the nanopublications were published in
+     */
+    List<String> getListedUrls() {
+        return publishedUrls.size() <= MAX_LISTED_NANOPUBS ? List.copyOf(publishedUrls) : List.of();
     }
 
     /**
@@ -535,6 +557,10 @@ public class PublishNanopub extends CliRunner {
                 usedServers.put(url, 1);
             }
             String nanopubUrl = registryInfo.getCollectionUrl() + artifactCode;
+            // One more than is listed, so that a run with more than that is told apart.
+            if (publishedUrls.size() <= MAX_LISTED_NANOPUBS) {
+                publishedUrls.add(nanopubUrl);
+            }
             logger.debug("Published {} at {}", artifactCode, nanopubUrl);
             reportProgress("Published: " + nanopubUrl);
         } else {
