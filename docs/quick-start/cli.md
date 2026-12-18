@@ -703,8 +703,8 @@ np query --import-space example find-things -p text=example
 ```
 
 The space is taken from `--import-space`, or else from `import_space` in the profile. The name
-stands for the query that is pinned, which is one version of a query. The command prints to
-standard error which query it runs, so the answer on standard output is not changed:
+stands for the query that is pinned, which is one version of a query. With `-v`, the command
+prints to standard error which query it runs, so the answer on standard output is not changed:
 
 ```
 Query 'find-things' of the space <https://w3id.org/spaces/example>: RA.../find-things
@@ -716,6 +716,8 @@ A query that is named this way can ask about the space itself. If it requires a 
 ```
 np query --import-space example named-things
 ```
+
+With `-v`, the command says so on standard error:
 
 ```
 Parameter 'space' is not given: the imported space <https://w3id.org/spaces/example> is used

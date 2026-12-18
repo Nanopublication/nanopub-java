@@ -33,6 +33,9 @@ public class RunQuery extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-p", description = "Parameters in the form: key1=val1 ke2=val2 ...")
     private List<String> params;
 
+    @com.beust.jcommander.Parameter(names = "-v", description = "Verbose: say on standard error which query a short name stands for, and which space is used for the parameter 'space'")
+    private boolean verbose;
+
     @com.beust.jcommander.Parameter(names = "--test", description = "Ask the test query service (" + QueryCall.TEST_INSTANCE_URL + ") instead of the default ones")
     private boolean testInstance;
 
@@ -74,7 +77,7 @@ public class RunQuery extends CliRunner {
         if (queryId == null) throw new ShortNames.NotResolvedException("No query is given: give the ID of a query, or a short name with --import-space");
         Multimap<String, String> paramMap = prepareParamsMap(params);
         String resolvedId = resolveQueryId();
-        completeParams(templateLoader.apply(resolvedId), paramMap, nameSpaceIri);
+        completeParams(templateLoader.apply(resolvedId), paramMap, nameSpaceIri, verbose);
         QueryRef queryRef = new QueryRef(resolvedId, paramMap);
         PrintWriter out = new PrintWriter(System.out);
         ICSVWriter csv = new CSVWriterBuilder(out).withSeparator(',').build();
@@ -145,9 +148,10 @@ public class RunQuery extends CliRunner {
      * @param template     the query, or null if it could not be retrieved, in which case nothing is done
      * @param paramMap     the given parameters, to which a default is added
      * @param nameSpaceIri the space in which the short name of the query was looked up, or null
+     * @param verbose      whether to say on standard error that the space is used
      * @throws MissingParameterException if a required parameter is left without a value
      */
-    static void completeParams(QueryTemplate template, Multimap<String, String> paramMap, String nameSpaceIri) throws MissingParameterException {
+    static void completeParams(QueryTemplate template, Multimap<String, String> paramMap, String nameSpaceIri, boolean verbose) throws MissingParameterException {
         if (template == null) return;
         List<String> missing = new ArrayList<>();
         for (String placeholder : template.getPlaceholdersList()) {
@@ -157,7 +161,7 @@ public class RunQuery extends CliRunner {
             if (nameSpaceIri != null && SPACE_PARAM.equals(name) && QueryTemplate.isIriPlaceholder(placeholder)) {
                 paramMap.put(name, nameSpaceIri);
                 // The answer goes to standard output, so this does not get into it.
-                System.err.println("Parameter '" + name + "' is not given: the imported space <" + nameSpaceIri + "> is used");
+                if (verbose) System.err.println("Parameter '" + name + "' is not given: the imported space <" + nameSpaceIri + "> is used");
                 continue;
             }
             missing.add(name);
@@ -197,7 +201,7 @@ public class RunQuery extends CliRunner {
         String spaceIri = ShortNames.getSpaceIri(space);
         String id = QueryNames.resolve(spaceIri, queryId, NAMES);
         // The answer goes to standard output, so this does not get into it.
-        System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + id);
+        if (verbose) System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + id);
         nameSpaceIri = spaceIri;
         return id;
     }
