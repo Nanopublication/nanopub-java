@@ -48,6 +48,13 @@ This automatically downloads the latest release as a jar file on the first run.
 
 The jar is fetched from [Maven Central](https://central.sonatype.com/artifact/org.nanopub/nanopub).
 
+To get only the jar file of the latest release, without the installer:
+
+``` bash
+curl -LO https://github.com/Nanopublication/nanopub-java/releases/latest/download/nanopub.jar
+java -jar nanopub.jar help
+```
+
 !!! tip "Environment variables"
 
     Set these before running the installer to change its behaviour:

@@ -29,6 +29,13 @@ config.plugins.push(
           "path": "target/nanopub-*-jar-with-dependencies.jar",
           "label": "JAR for CLI usage (v${nextRelease.version})"
         },
+        // The same file under a name that stays the same, so that
+        // .../releases/latest/download/nanopub.jar always gives the latest release.
+        {
+          "path": "target/nanopub-*-jar-with-dependencies.jar",
+          "name": "nanopub.jar",
+          "label": "JAR for CLI usage, under a name that stays the same"
+        },
       ]
     }
   ],
