@@ -1,3 +1,14 @@
+## [1.108.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.107.1...nanopub-1.108.0) (2026-12-18)
+
+### Features
+
+* **cli:** name a template or a query by a short name that a space gives it ([dc16ebc](https://github.com/Nanopublication/nanopub-java/commit/dc16ebc362c0dbd17e3133d87aaf899c87bdf412)), closes [#283](https://github.com/Nanopublication/nanopub-java/issues/283)
+* **cli:** print the URI of a nanopub that fill signs or publish sends ([e020ca9](https://github.com/Nanopublication/nanopub-java/commit/e020ca972a6b838e50175c1798c3f75e9b01dd39)), closes [#281](https://github.com/Nanopublication/nanopub-java/issues/281)
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([ad92902](https://github.com/Nanopublication/nanopub-java/commit/ad9290216f9a8a6613260634280507fd77105d65))
+
 ## [1.107.1](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.107.0...nanopub-1.107.1) (2026-12-17)
 
 ### Bug Fixes
