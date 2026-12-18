@@ -602,6 +602,35 @@ class FillTemplateTest {
     }
 
     @Test
+    void urisOfSignedNanopublicationsArePrintedWithAnOutputFile() throws Exception {
+        Path file = tempDir.resolve("signed.trig");
+        String one = requestFile("one.json", ", \"creator\": \"" + ME + "\"");
+        Path two = tempDir.resolve("two.json");
+        Files.writeString(two, Files.readString(Path.of(one)).replace("Get things", "Get other things"));
+        FillTemplate command = command(RESOURCES, List.of(one, two.toString()), List.of());
+        command.setOutputFile(file.toFile());
+        command.setSigning(newKey("id"), ME);
+
+        assertEquals(0, runWithKeyCheck(command, ProfileKeyCheck.Status.NOT_CHECKED), errors.toString());
+        List<String> written = new ArrayList<>();
+        MultiNanopubRdfHandler.process(file.toFile(), np -> written.add(np.getUri().stringValue()));
+        assertEquals(2, written.size());
+        assertTrue(TrustyUriUtils.isPotentialTrustyUri(written.get(0)), written.get(0));
+        // One line for each nanopublication, in their order, and nothing else.
+        assertEquals(written, output.toString().lines().toList());
+    }
+
+    @Test
+    void noUriIsPrintedWithoutASignature() throws Exception {
+        // What is not signed has a temporary URI, which names nothing.
+        FillTemplate command = command(RESOURCES, List.of(requestFile("request.json", ", \"creator\": \"" + ME + "\"")), List.of());
+        command.setOutputFile(tempDir.resolve("unsigned.trig").toFile());
+
+        assertEquals(0, command.run(), errors.toString());
+        assertEquals("", output.toString());
+    }
+
+    @Test
     void keyAndSignerAreTakenFromTheProfile() throws Exception {
         Path profile = tempDir.resolve("profile.yaml");
         Files.writeString(profile, "orcid_id: https://orcid.org/0000-0000-0000-0003\nprivate_key: " + newKey("mine") + "\n");
