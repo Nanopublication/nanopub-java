@@ -1,3 +1,14 @@
+## [1.109.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.108.0...nanopub-1.109.0) (2026-12-18)
+
+### Features
+
+* **cli:** let a named query take the imported space, and report a missing parameter ([f2b7a74](https://github.com/Nanopublication/nanopub-java/commit/f2b7a744a07b712237c91344d22f3458b1d1e87e))
+* **cli:** say what a short name of a query stands for only with -v ([b3bb042](https://github.com/Nanopublication/nanopub-java/commit/b3bb042e89b0aba7576062ac5d2f57a34d0b0266))
+
+### General maintenance
+
+* setting next snapshot version [skip ci] ([c6ee7ce](https://github.com/Nanopublication/nanopub-java/commit/c6ee7cee91774dc3244f3efa8142e5f3db7e3637))
+
 ## [1.108.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.107.1...nanopub-1.108.0) (2026-12-18)
 
 ### Features
