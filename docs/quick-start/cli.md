@@ -403,6 +403,15 @@ Usage: np fill [options] requests
   Options:
     --help
       Show this usage text and exit
+    --import-space
+      The space whose short names can be used for templates, such as
+      evidence-item: its IRI, or its path after https://w3id.org/spaces/.
+      Overrides 'import-space' of the request; the profile can give a default
+      as import_space
+    --names-of
+      Print the short names that a space gives to templates instead of filling
+      a request: the IRI of the space, or its path after
+      https://w3id.org/spaces/
     --params-of
       Print the parameters of a template instead of filling one, and a request
       to fill in: the URI of the template, or a file that holds it
@@ -477,6 +486,7 @@ np fill 'https://nanodash.example.org/publish?template=https://w3id.org/np/RA...
 | Parameter | Meaning |
 | --- | --- |
 | `template` | The template of the assertion: one of its versions, or its version-independent IRI, for its latest version. See [below](#which-version-of-a-template-is-used). |
+| `import-space` | The space whose short names can be used for templates in place of their IRIs. See [below](#short-names-of-templates). |
 | `template-version` | `latest` to use the latest version of the assertion template in place of the version that `template` names. |
 | `param_<name>` | The value of the placeholder of that name. A placeholder that has a value of its own in each repetition of a statement takes `param_<name>` for the first, `param_<name>__1` for the second, and so on. An empty value keeps the default value of the template from being taken. |
 | `param_<name>__lang` | The language tag of the value, where the placeholder leaves the language open. |
@@ -639,6 +649,70 @@ nanopublication is refused.
 
 The environment variable `NANOPUB_QUERY_INSTANCES` sets the query services that are asked: a
 list of URLs separated by spaces.
+
+### Short names of templates
+
+A space can give a template a short name, such as `evidence-item`. A request that imports the
+space can name the template by that name in place of its IRI:
+
+```json
+{
+  "import-space": "https://w3id.org/spaces/example",
+  "template": "evidence-item",
+  "param_claim": "https://example.org/claim"
+}
+```
+
+A short name has lowercase letters, digits and single hyphens, starts with a letter, and has at
+most 40 characters. So it cannot be taken for an IRI, a path or a file. It can be given for
+`template`, `prtemplate` and `pitemplate1`, `pitemplate2` and so on.
+
+- **The space** is given by its IRI, or by its path after `https://w3id.org/spaces/`. It is taken
+  from `--import-space`, or else from `import-space` of the request, or else from
+  `import_space` in the profile. Importing a space only makes its names known. Nothing of the
+  space is copied.
+- **Who gives a name.** A space gives a name (`gen:hasShortName`) in the nanopublication that
+  lists the template as one of its maintained resources, or in the one that pins the template to
+  the space. Only what the admins and maintainers of the space publish counts.
+- **Which version is used.** A name of a maintained template stands for its version-independent
+  IRI, so its latest version is used, as [above](#which-version-of-a-template-is-used). A name on
+  a pin stands for what is pinned, which is usually one version.
+- **A name of two templates is an error.** The command does not choose between them.
+
+The nanopublication names its templates by their IRIs, as for any other request. The command
+prints to standard error what a name stands for:
+
+```
+Template 'evidence-item' of the space <https://w3id.org/spaces/example>: <https://w3id.org/np/RA.../evidence-item>
+```
+
+`--names-of` lists the short names of a space, and `--params-of` takes a short name too:
+
+```
+np fill --names-of example
+np fill --import-space example --params-of evidence-item
+```
+
+### Short names of queries
+
+A space can give a short name to a query too, in the nanopublication that pins the query to the
+space. `np query` then takes the name in place of the ID of the query:
+
+```
+np query --import-space example find-things -p text=example
+```
+
+The space is taken from `--import-space`, or else from `import_space` in the profile. The name
+stands for the query that is pinned, which is one version of a query. The command prints to
+standard error which query it runs, so the answer on standard output is not changed:
+
+```
+Query 'find-things' of the space <https://w3id.org/spaces/example>: RA.../find-things
+```
+
+`np query --names-of example` lists the short names that a space gives to queries. The names of
+templates and the names of queries are separate lists. With `--test`, the names are looked up on
+the test query service too.
 
 ### Where the nanopublications come from
 

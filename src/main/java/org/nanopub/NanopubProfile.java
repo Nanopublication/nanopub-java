@@ -89,4 +89,15 @@ public class NanopubProfile {
         return (String) map.get("orcid_id");
     }
 
+    /**
+     * Returns the value of import_space in the profile.yaml file: the space whose short
+     * names can be used for templates and queries if nothing else names one.
+     *
+     * @return the value of import_space in the profile.yaml, iff the file is there and the value is defined.
+     */
+    public String getImportSpace() {
+        Object value = map.get("import_space");
+        return value == null ? null : value.toString();
+    }
+
 }

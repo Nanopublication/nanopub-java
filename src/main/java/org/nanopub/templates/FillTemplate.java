@@ -54,6 +54,12 @@ public class FillTemplate extends CliRunner {
     @com.beust.jcommander.Parameter(names = "--params-of", description = "Print the parameters of a template instead of filling one, and a request to fill in: the URI of the template, or a file that holds it")
     private String paramsOf;
 
+    @com.beust.jcommander.Parameter(names = "--names-of", description = "Print the short names that a space gives to templates instead of filling a request: the IRI of the space, or its path after https://w3id.org/spaces/")
+    private String namesOf;
+
+    @com.beust.jcommander.Parameter(names = "--import-space", description = "The space whose short names can be used for templates, such as evidence-item: its IRI, or its path after https://w3id.org/spaces/. Overrides 'import-space' of the request; the profile can give a default as import_space")
+    private String importSpace;
+
     @com.beust.jcommander.Parameter(names = "-o", description = "Output file; standard output if not given. With --sign, the URI of each nanopub that is written to the file is printed")
     private File outputFile;
 
@@ -228,6 +234,29 @@ public class FillTemplate extends CliRunner {
     }
 
     /**
+     * Makes the tool print the short names that a space gives to templates instead of filling
+     * a request: each name with the IRI it stands for (see {@link TemplateNames}).
+     *
+     * @param namesOf the IRI of the space, or its path in the namespace of spaces; null to
+     *                fill requests
+     */
+    public void setNamesOf(String namesOf) {
+        this.namesOf = namesOf;
+    }
+
+    /**
+     * Sets the space whose short names can be used for templates, overriding the one of a
+     * request. Without it and without one in the request, the one of
+     * the profile is used.
+     *
+     * @param importSpace the IRI of the space, or its path in the namespace of spaces; or
+     *                      null to take it from the request or the profile
+     */
+    public void setImportSpace(String importSpace) {
+        this.importSpace = importSpace;
+    }
+
+    /**
      * Sets the file the output is written to, in place of standard output or the stream set
      * with {@link #setOutput(OutputStream)}. The URIs of the nanopublications that are signed
      * and written to the file are then printed there, one on each line.
@@ -291,11 +320,18 @@ public class FillTemplate extends CliRunner {
             err.println("Give either --request-of or --params-of, not both");
             return 1;
         }
+        if (namesOf != null && (requestOf != null || paramsOf != null || !requests.isEmpty())) {
+            err.println("Give --names-of on its own, without requests to fill, --request-of or --params-of");
+            return 1;
+        }
         if (requestOf != null) return printRequestOf(resolver);
-        // The queries for the latest version of a template go to the query services, whatever
-        // the registries are; the nanopublications along the way are retrieved as all others.
-        TemplateFiller filler = new TemplateFiller(resolver, versionLookups != null ? versionLookups : GovernedVersions.lookups(resolver::getNanopub));
-        if (paramsOf != null) return printParamsOf(resolver, filler);
+        // The queries for the latest version of a template and for the short names of a space
+        // go to the query services, whatever the registries are; the nanopublications along
+        // the way are retrieved as all others.
+        GovernedVersions.Lookups lookups = versionLookups != null ? versionLookups : GovernedVersions.lookups(resolver::getNanopub);
+        if (namesOf != null) return printNamesOf(lookups);
+        TemplateFiller filler = new TemplateFiller(resolver, lookups);
+        if (paramsOf != null) return printParamsOf(resolver, filler, lookups);
         if (requests.isEmpty()) {
             err.println("No request given: a link, a query string, a JSON object, or a file with one of these");
             return 1;
@@ -328,6 +364,10 @@ public class FillTemplate extends CliRunner {
             try {
                 FillRequest request = FillRequest.parse(text);
                 useSourceFile(request, named);
+                if (importSpace != null && !importSpace.isBlank()) request.setImportSpace(importSpace);
+                // A short name is replaced by the IRI it stands for, and this is said, so that
+                // it is clear which template a nanopublication was made from.
+                TemplateNames.resolve(request, getProfileImportSpace(), lookups, err::println);
                 IRI creatorIri = getCreator();
                 if (creatorIri != null) {
                     request.setCreator(creatorIri);
@@ -426,8 +466,25 @@ public class FillTemplate extends CliRunner {
     // Writes what a request can give for a template: the parameters of the template itself,
     // and those of the templates that are used along with it. The description is for a person
     // to read; the request that follows it is to be filled in and given back to this tool.
-    private int printParamsOf(NanopubResolver resolver, TemplateFiller filler) throws IOException {
+    private int printParamsOf(NanopubResolver resolver, TemplateFiller filler, GovernedVersions.Lookups lookups) throws IOException {
         boolean fromFile = new File(paramsOf).isFile();
+        if (!fromFile && TemplateNames.isName(paramsOf)) {
+            // The template is named by a short name: the parameters are those of what it stands for.
+            String space = importSpace != null && !importSpace.isBlank() ? importSpace : getProfileImportSpace();
+            if (space == null || space.isBlank()) {
+                err.println("NO PARAMETERS: '" + paramsOf + "' is a short name, and no space is given to look it up in: give --import-space");
+                return 1;
+            }
+            try {
+                String spaceIri = TemplateNames.getSpaceIri(space);
+                String iri = TemplateNames.resolve(spaceIri, paramsOf, lookups);
+                err.println("Template '" + paramsOf + "' of the space <" + spaceIri + ">: <" + iri + ">");
+                paramsOf = iri;
+            } catch (TemplateFillException ex) {
+                err.println("NO PARAMETERS: " + ex.getMessage());
+                return 1;
+            }
+        }
         Template template;
         // A template that is named by its version-independent IRI is described at its latest
         // version, which is the one a request for it is filled with.
@@ -643,6 +700,42 @@ public class FillTemplate extends CliRunner {
         } catch (IllegalArgumentException ex) {
             throw new TemplateFillException("The creator is not an IRI: " + creator);
         }
+    }
+
+    // ---------- the short names of a space ----------
+
+    // Writes the short names that a space gives to templates, each with the IRI it stands for.
+    private int printNamesOf(GovernedVersions.Lookups lookups) throws IOException {
+        String spaceIri = TemplateNames.getSpaceIri(namesOf);
+        List<TemplateNames.Entry> entries;
+        try {
+            entries = TemplateNames.list(spaceIri, null, lookups);
+        } catch (TemplateFillException ex) {
+            err.println("NO NAMES: " + ex.getMessage());
+            return 1;
+        }
+        OutputStream target = openOutput();
+        try {
+            PrintStream text = new PrintStream(target, true, StandardCharsets.UTF_8);
+            if (entries.isEmpty()) {
+                text.println("The space <" + spaceIri + "> gives no short names to templates.");
+            } else {
+                text.println("Short names of the space <" + spaceIri + ">:");
+                int width = entries.stream().mapToInt(e -> e.name().length()).max().orElse(0);
+                for (TemplateNames.Entry e : entries) {
+                    text.println("  " + e.name() + " ".repeat(width - e.name().length()) + "  <" + e.template() + ">"
+                            + (e.source() == null || e.source().isBlank() ? "" : "  (" + e.source() + ")"));
+                }
+            }
+            text.flush();
+        } finally {
+            closeOutput(target);
+        }
+        return 0;
+    }
+
+    private String getProfileImportSpace() {
+        return new NanopubProfile(profileFile != null ? profileFile.getPath() : NanopubProfile.IMPLICIT_PROFILE_FILE_NAME).getImportSpace();
     }
 
     private IRI getProfileCreator() {

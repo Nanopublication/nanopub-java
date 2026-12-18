@@ -8,6 +8,9 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
+import org.nanopub.extra.services.ApiResponse;
+import org.nanopub.extra.services.GovernedVersions;
+import org.nanopub.extra.services.QueryRef;
 import org.nanopub.MultiNanopubRdfHandler;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubImpl;
@@ -29,6 +32,7 @@ import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -562,6 +566,111 @@ class FillTemplateTest {
         asked.clear();
         assertEquals(0, command(resolver, requests, List.of(resourceFile(QUERY_TEMPLATE).getPath())).run(), errors.toString());
         assertFalse(asked.stream().anyMatch(id -> id.contains(QUERY_TEMPLATE)));
+    }
+
+    // ---------- short names ----------
+
+    private static final String SPACE = "https://w3id.org/spaces/example";
+    private static final String TEMPLATE_IRI = "https://w3id.org/np/" + QUERY_TEMPLATE;
+
+    // The answers to the queries for the short names of a space, by the URL of the query.
+    private final Map<String, ApiResponse> nameAnswers = new HashMap<>();
+
+    private FillTemplate commandWithNames(List<String> requests) {
+        FillTemplate command = command(RESOURCES, requests, List.of());
+        command.setVersionLookups(new GovernedVersions.Lookups() {
+
+            @Override
+            public ApiResponse query(QueryRef ref) {
+                ApiResponse response = nameAnswers.get(ref.getAsUrlString());
+                if (response == null) throw new GovernedVersions.LookupFailedException("The query " + ref.getQueryId() + " was not answered: no instance reachable");
+                return response;
+            }
+
+            @Override
+            public Nanopub nanopub(String npId) {
+                return RESOURCES.getNanopub(npId);
+            }
+
+        });
+        return command;
+    }
+
+    private String namedRequestFile(String more) throws Exception {
+        Path file = tempDir.resolve("named.json");
+        Files.writeString(file, REQUEST.formatted(", \"creator\": \"" + ME + "\"" + more).replace(TEMPLATE_IRI, "query"));
+        return file.toString();
+    }
+
+    @Test
+    void templateIsNamedByAShortNameOfASpace() throws Exception {
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(),
+                TemplateNamesTest.answer(TemplateNamesTest.row("query", TEMPLATE_IRI, "pinned")));
+        FillTemplate command = commandWithNames(List.of(namedRequestFile(", \"import-space\": \"example\"")));
+
+        assertEquals(0, command.run(), errors.toString());
+        Nanopub np = new NanopubImpl(output.toString(), RDFFormat.TRIG);
+        // The nanopublication names the template by its IRI, as for any other request.
+        assertTrue(output.toString().contains("wasCreatedFromTemplate <" + TEMPLATE_IRI + ">"), output.toString());
+        assertTrue(new TemplateComplianceChecker(RESOURCES).check(np).isCompliant());
+        assertEquals("Template 'query' of the space <" + SPACE + ">: <" + TEMPLATE_IRI + ">", errors.toString().strip());
+    }
+
+    @Test
+    void spaceOfTheCommandLineOverridesTheOneOfTheRequestAndTheProfileGivesADefault() throws Exception {
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(),
+                TemplateNamesTest.answer(TemplateNamesTest.row("query", TEMPLATE_IRI, "pinned")));
+        FillTemplate overriding = commandWithNames(List.of(namedRequestFile(", \"import-space\": \"other\"")));
+        overriding.setImportSpace(SPACE);
+        assertEquals(0, overriding.run(), errors.toString());
+
+        output.reset();
+        errors.reset();
+        Path profile = tempDir.resolve("profile.yaml");
+        Files.writeString(profile, "orcid_id: " + ME + "\nimport_space: example\n");
+        FillTemplate byProfile = commandWithNames(List.of(namedRequestFile("")));
+        byProfile.setProfileFile(profile.toFile());
+        assertEquals(0, byProfile.run(), errors.toString());
+        assertTrue(output.toString().contains("wasCreatedFromTemplate <" + TEMPLATE_IRI + ">"), output.toString());
+    }
+
+    @Test
+    void shortNameWithoutASpaceOrWithoutATemplateIsAProblemOfTheRequest() throws Exception {
+        assertEquals(1, commandWithNames(List.of(namedRequestFile(""))).run());
+        assertTrue(errors.toString().contains("no space is given to look it up in"), errors.toString());
+        assertEquals("", output.toString());
+
+        errors.reset();
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(), new ApiResponse());
+        assertEquals(1, commandWithNames(List.of(namedRequestFile(", \"import-space\": \"example\""))).run());
+        assertTrue(errors.toString().contains("gives the short name 'query' to no template"), errors.toString());
+        assertEquals("", output.toString());
+    }
+
+    @Test
+    void shortNamesOfASpaceArePrinted() throws Exception {
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, null).getAsUrlString(),
+                TemplateNamesTest.answer(TemplateNamesTest.row("claim", TemplateNamesTest.KIND, "listed"), TemplateNamesTest.row("query", TEMPLATE_IRI, "pinned")));
+        FillTemplate command = commandWithNames(List.of());
+        command.setNamesOf("example");
+
+        assertEquals(0, command.run(), errors.toString());
+        assertEquals(List.of("Short names of the space <" + SPACE + ">:",
+                "  claim  <" + TemplateNamesTest.KIND + ">  (listed)",
+                "  query  <" + TEMPLATE_IRI + ">  (pinned)"), output.toString().lines().toList());
+    }
+
+    @Test
+    void parametersOfATemplateArePrintedForItsShortName() throws Exception {
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(),
+                TemplateNamesTest.answer(TemplateNamesTest.row("query", TEMPLATE_IRI, "pinned")));
+        FillTemplate command = commandWithNames(List.of());
+        command.setParamsOf("query");
+        command.setImportSpace("example");
+
+        assertEquals(0, command.run(), errors.toString());
+        assertTrue(output.toString().contains("<" + TEMPLATE_IRI + ">"), output.toString());
+        assertTrue(output.toString().contains("param_sparql"), output.toString());
     }
 
     // ---------- signing ----------
