@@ -12,7 +12,6 @@ import org.nanopub.CliRunner;
 import org.nanopub.NanopubProfile;
 
 import java.io.PrintWriter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -50,8 +49,11 @@ public class RunQuery extends CliRunner {
             obj.run();
         } catch (ParameterException ex) {
             System.exit(1);
-        } catch (ShortNames.NotResolvedException | MissingParameterException ex) {
+        } catch (ShortNames.NotResolvedException ex) {
             System.err.println(ex.getMessage());
+            System.exit(1);
+        } catch (MissingParameterException ex) {
+            System.err.println(describe(ex));
             System.exit(1);
         } catch (Exception ex) {
             ex.printStackTrace();
@@ -63,7 +65,7 @@ public class RunQuery extends CliRunner {
      * Runs the query once and prints what comes back: a table as CSV, as it arrives, and RDF from
      * a CONSTRUCT query as Turtle.
      */
-    private void run() throws FailedApiCallException, APINotReachableException, NotEnoughAPIInstancesException, ShortNames.NotResolvedException, MissingParameterException {
+    void run() throws FailedApiCallException, APINotReachableException, NotEnoughAPIInstancesException, ShortNames.NotResolvedException, MissingParameterException {
         if (testInstance) {
             // The property takes precedence over the environment variable and over discovery.
             // It holds for the lookup of a short name too.
@@ -76,9 +78,24 @@ public class RunQuery extends CliRunner {
         }
         if (queryId == null) throw new ShortNames.NotResolvedException("No query is given: give the ID of a query, or a short name with --import-space");
         Multimap<String, String> paramMap = prepareParamsMap(params);
-        String resolvedId = resolveQueryId();
-        completeParams(templateLoader.apply(resolvedId), paramMap, nameSpaceIri, verbose);
-        QueryRef queryRef = new QueryRef(resolvedId, paramMap);
+        // The space is needed only for a short name: a query that is given by its ID is run as it is.
+        String spaceIri = ShortNames.isName(queryId) ? getImportSpaceIri() : null;
+        QueryRequest request = new QueryRequest(queryId).setImportSpace(spaceIri);
+        request.getParams().putAll(paramMap);
+        QueryRef queryRef;
+        try {
+            queryRef = request.prepare(NAMES, templateLoader);
+        } catch (MissingParameterException ex) {
+            if (verbose && spaceIri != null) System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + ex.getQueryId());
+            throw ex;
+        }
+        if (verbose && spaceIri != null) {
+            // The answer goes to standard output, so this does not get into it.
+            System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + queryRef.getQueryId());
+            if (!paramMap.containsKey(QueryRequest.SPACE_PARAM) && queryRef.getParams().containsKey(QueryRequest.SPACE_PARAM)) {
+                System.err.println("Parameter '" + QueryRequest.SPACE_PARAM + "' is not given: the imported space <" + spaceIri + "> is used");
+            }
+        }
         PrintWriter out = new PrintWriter(System.out);
         ICSVWriter csv = new CSVWriterBuilder(out).withSeparator(',').build();
         new QueryAccess() {
@@ -106,18 +123,9 @@ public class RunQuery extends CliRunner {
     // lookup that fails says why. No nanopublication is needed for it.
     private static final Function<QueryRef, ApiResponse> NAMES = GovernedVersions.lookups(npId -> null)::query;
 
-    /**
-     * The name of the parameter that takes the imported space by default.
-     */
-    static final String SPACE_PARAM = "space";
-
     // What says which parameters a query has. It gives null for a query that cannot be
     // retrieved, and the parameters are then sent as given.
     static Function<String, QueryTemplate> templateLoader = RunQuery::loadTemplate;
-
-    // The space in which the short name of the query was looked up, or null if the query was
-    // given by its ID.
-    private String nameSpaceIri;
 
     private static QueryTemplate loadTemplate(String queryId) {
         try {
@@ -128,82 +136,30 @@ public class RunQuery extends CliRunner {
     }
 
     /**
-     * Thrown when a query requires a parameter that has no value.
-     */
-    static class MissingParameterException extends Exception {
-
-        MissingParameterException(String message) {
-            super(message);
-        }
-
-    }
-
-    /**
-     * Completes the given parameters and checks them against those that the query has.
-     * <p>
-     * A query that was named by a short name of a space and that requires a parameter 'space'
-     * for an IRI gets that space for it, unless a value is given. An optional parameter is never
-     * filled this way, so such a query can still be run without it.
+     * Says which required parameters have no value, and how to give them on the command line.
      *
-     * @param template     the query, or null if it could not be retrieved, in which case nothing is done
-     * @param paramMap     the given parameters, to which a default is added
-     * @param nameSpaceIri the space in which the short name of the query was looked up, or null
-     * @param verbose      whether to say on standard error that the space is used
-     * @throws MissingParameterException if a required parameter is left without a value
+     * @param ex what {@link QueryRequest} found missing
+     * @return the message for the user of the command
      */
-    static void completeParams(QueryTemplate template, Multimap<String, String> paramMap, String nameSpaceIri, boolean verbose) throws MissingParameterException {
-        if (template == null) return;
-        List<String> missing = new ArrayList<>();
-        for (String placeholder : template.getPlaceholdersList()) {
-            if (QueryTemplate.isOptionalPlaceholder(placeholder)) continue;
-            String name = QueryTemplate.getParamName(placeholder);
-            if (paramMap.containsKey(name) || missing.contains(name)) continue;
-            if (nameSpaceIri != null && SPACE_PARAM.equals(name) && QueryTemplate.isIriPlaceholder(placeholder)) {
-                paramMap.put(name, nameSpaceIri);
-                // The answer goes to standard output, so this does not get into it.
-                if (verbose) System.err.println("Parameter '" + name + "' is not given: the imported space <" + nameSpaceIri + "> is used");
-                continue;
-            }
-            missing.add(name);
-        }
-        if (missing.isEmpty()) return;
-        StringBuilder message = new StringBuilder("The query " + template.getQueryId() + " requires ");
-        message.append(missing.size() == 1 ? "the parameter '" + missing.getFirst() + "'" : "the parameters '" + String.join("', '", missing) + "'");
-        message.append(": give ").append(missing.size() == 1 ? "it" : "each").append(" as -p ").append(missing.getFirst()).append("=...");
-        message.append("\nParameters of the query: ").append(describeParams(template));
-        throw new MissingParameterException(message.toString());
-    }
-
-    private static String describeParams(QueryTemplate template) {
-        List<String> names = new ArrayList<>();
-        List<String> parts = new ArrayList<>();
-        for (String placeholder : template.getPlaceholdersList()) {
-            String name = QueryTemplate.getParamName(placeholder);
-            if (names.contains(name)) continue;
-            names.add(name);
-            parts.add(name + " (" + (QueryTemplate.isOptionalPlaceholder(placeholder) ? "optional" : "required")
-                    + (QueryTemplate.isMultiPlaceholder(placeholder) ? ", can be given several times" : "") + ")");
-        }
-        return String.join(", ", parts);
+    static String describe(MissingParameterException ex) {
+        List<String> missing = ex.getMissingParams();
+        return "The query " + ex.getQueryId() + " requires "
+                + (missing.size() == 1 ? "the parameter '" + missing.getFirst() + "'" : "the parameters '" + String.join("', '", missing) + "'")
+                + ": give " + (missing.size() == 1 ? "it" : "each") + " as -p " + missing.getFirst() + "=..."
+                + "\nParameters of the query: " + ex.getParamsDescription();
     }
 
     /**
-     * Returns the ID of the query to run: the one that was given, or the one that the given
-     * short name stands for in the imported space.
+     * Returns the IRI of the space in which the short name of the query is looked up: the one
+     * of the option, or else the one of the profile.
      */
-    private String resolveQueryId() throws ShortNames.NotResolvedException {
-        if (!ShortNames.isName(queryId)) return queryId;
+    private String getImportSpaceIri() throws ShortNames.NotResolvedException {
         String space = importSpace != null && !importSpace.isBlank() ? importSpace : new NanopubProfile(NanopubProfile.IMPLICIT_PROFILE_FILE_NAME).getImportSpace();
         if (space == null || space.isBlank()) {
             throw new ShortNames.NotResolvedException("The query '" + queryId + "' is a short name, and no space is given to look it up in:"
                     + " give --import-space, or name the query by its ID");
         }
-        String spaceIri = ShortNames.getSpaceIri(space);
-        String id = QueryNames.resolve(spaceIri, queryId, NAMES);
-        // The answer goes to standard output, so this does not get into it.
-        if (verbose) System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + id);
-        nameSpaceIri = spaceIri;
-        return id;
+        return ShortNames.getSpaceIri(space);
     }
 
     private void printNamesOf() throws ShortNames.NotResolvedException {
