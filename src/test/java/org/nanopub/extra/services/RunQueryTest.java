@@ -216,61 +216,30 @@ public class RunQueryTest {
     }
 
     @Test
-    void aRequiredSpaceParameterTakesTheImportedSpace() throws Exception {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        RunQuery.completeParams(queryWith("__name_multi", "_space_multi_iri"), params, SPACE, false);
-        assertEquals(List.of(SPACE), List.copyOf(params.get("space")));
-        assertEquals(1, params.size());
-    }
-
-    @Test
-    void aGivenSpaceParameterIsKept() throws Exception {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        params.put("space", "https://w3id.org/spaces/other");
-        RunQuery.completeParams(queryWith("_space_iri"), params, SPACE, false);
-        assertEquals(List.of("https://w3id.org/spaces/other"), List.copyOf(params.get("space")));
-    }
-
-    @Test
-    void anOptionalSpaceParameterIsNotFilled() throws Exception {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        RunQuery.completeParams(queryWith("__space_iri"), params, SPACE, false);
-        assertTrue(params.isEmpty());
-    }
-
-    @Test
-    void aSpaceParameterForATextIsNotFilled() {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        assertThrows(RunQuery.MissingParameterException.class, () -> RunQuery.completeParams(queryWith("_space"), params, SPACE, false));
-        assertTrue(params.isEmpty());
-    }
-
-    @Test
-    void aQueryGivenByItsIdGetsNoDefault() {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        RunQuery.MissingParameterException ex = assertThrows(RunQuery.MissingParameterException.class,
-                () -> RunQuery.completeParams(queryWith("_space_multi_iri"), params, null, false));
-        assertTrue(ex.getMessage().contains("requires the parameter 'space'"), ex.getMessage());
-        assertTrue(ex.getMessage().contains("-p space=..."), ex.getMessage());
-    }
-
-    @Test
-    void aMissingRequiredParameterIsReportedWithTheParametersOfTheQuery() {
+    void aMissingRequiredParameterIsReportedWithHowToGiveIt() {
         Multimap<String, String> params = ArrayListMultimap.create();
         params.put("type", "https://example.org/Type");
-        RunQuery.MissingParameterException ex = assertThrows(RunQuery.MissingParameterException.class,
-                () -> RunQuery.completeParams(queryWith("__limit", "_text", "_type_multi_iri", "_user_iri"), params, null, false));
+        MissingParameterException ex = assertThrows(MissingParameterException.class,
+                () -> QueryRequest.complete(queryWith("__limit", "_text", "_type_multi_iri", "_user_iri"), params, null));
         assertEquals("The query " + QUERY_ID + " requires the parameters 'text', 'user': give each as -p text=...\n"
                 + "Parameters of the query: limit (optional), text (required), type (required, can be given several times), user (required)",
-                ex.getMessage());
+                RunQuery.describe(ex));
+
+        MissingParameterException one = assertThrows(MissingParameterException.class,
+                () -> QueryRequest.complete(queryWith("_space_multi_iri"), ArrayListMultimap.create(), null));
+        assertTrue(RunQuery.describe(one).contains("requires the parameter 'space': give it as -p space=..."), RunQuery.describe(one));
     }
 
     @Test
-    void aQueryThatCannotBeRetrievedIsRunWithTheParametersAsGiven() throws Exception {
-        Multimap<String, String> params = ArrayListMultimap.create();
-        params.put("a", "1");
-        RunQuery.completeParams(null, params, SPACE, false);
-        assertEquals(1, params.size());
+    void mainReportsAMissingRequiredParameterAndAsksNoQueryService() {
+        RunQuery.templateLoader = id -> queryWith("_text");
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            // As main runs it, without the exit that main ends with after a failure.
+            RunQuery command = org.nanopub.CliRunner.initJc(new RunQuery(), new String[]{QUERY_ID});
+            MissingParameterException ex = assertThrows(MissingParameterException.class, command::run);
+            assertEquals(List.of("text"), ex.getMissingParams());
+            queryCall.verifyNoInteractions();
+        }
     }
 
     @Test

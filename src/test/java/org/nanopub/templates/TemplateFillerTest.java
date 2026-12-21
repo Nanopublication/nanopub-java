@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubImpl;
 import org.nanopub.NanopubUtils;
+import org.nanopub.extra.services.ApiResponse;
+import org.nanopub.extra.services.GovernedVersions;
+import org.nanopub.extra.services.QueryRef;
 import org.nanopub.templates.FillRequest.Mode;
 import org.nanopub.trusty.MakeTrustyNanopub;
 import org.nanopub.vocabulary.KPXL;
@@ -849,6 +852,72 @@ class TemplateFillerTest {
             Nanopub again = fill(readBack);
             assertEquals(triples(np.getAssertion(), np), triples(again.getAssertion(), again));
         }
+    }
+
+    // ---------- short names ----------
+
+    private static final String SPACE = "https://w3id.org/spaces/example";
+
+    // The answers to the queries for the short names of a space, by the URL of the query.
+    private final Map<String, ApiResponse> nameAnswers = new HashMap<>();
+    private final List<QueryRef> asked = new java.util.ArrayList<>();
+
+    private TemplateFiller fillerWithNames() {
+        return new TemplateFiller(resolver, new GovernedVersions.Lookups() {
+
+            @Override
+            public ApiResponse query(QueryRef ref) {
+                asked.add(ref);
+                ApiResponse response = nameAnswers.get(ref.getAsUrlString());
+                if (response == null) throw new GovernedVersions.LookupFailedException("The query " + ref.getQueryId() + " was not answered: no instance reachable");
+                return response;
+            }
+
+            @Override
+            public Nanopub nanopub(String npId) {
+                return resolver.getNanopub(npId);
+            }
+
+        });
+    }
+
+    private static FillRequest namedQueryRequest() {
+        return request("query").set("query", "get-things").set("title", "Get things").set("description", "Returns three things.")
+                .set("endpoint", "https://w3id.org/np/l/nanopub-query-1.1/repo/full").set("license", "http://www.apache.org/licenses/LICENSE-2.0")
+                .set("sparql", "select * where { ?s ?p ?o } limit 3");
+    }
+
+    @Test
+    void templateIsNamedByAShortNameOfTheSpaceOfTheRequest() throws Exception {
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(),
+                TemplateNamesTest.answer(TemplateNamesTest.row("query", QUERY_TEMPLATE, "pinned")));
+        FillRequest request = namedQueryRequest().setImportSpace("example");
+
+        Nanopub np = fillerWithNames().fill(request);
+
+        // The request says afterwards which template the name stood for, and the
+        // nanopublication names the template by its IRI, as for any other request.
+        assertEquals(QUERY_TEMPLATE, request.getTemplate());
+        assertEquals(Set.of(QUERY_TEMPLATE), objects(np, NTEMPLATE.WAS_CREATED_FROM_TEMPLATE));
+        assertTrue(new TemplateComplianceChecker(resolver).check(np).isCompliant());
+    }
+
+    @Test
+    void shortNameWithoutASpaceOrWithoutATemplateIsAProblemOfTheRequest() {
+        TemplateFiller filler = fillerWithNames();
+        assertProblem(assertThrows(TemplateFillException.class, () -> filler.fill(namedQueryRequest())).getProblems(), "no space is given to look it up in");
+        assertTrue(asked.isEmpty());
+
+        nameAnswers.put(TemplateNames.getQueryRef(SPACE, "query").getAsUrlString(), new ApiResponse());
+        assertProblem(assertThrows(TemplateFillException.class, () -> filler.fill(namedQueryRequest().setImportSpace(SPACE))).getProblems(),
+                "gives the short name 'query' to no template");
+    }
+
+    @Test
+    void nothingIsLookedUpForARequestWithoutShortNames() throws Exception {
+        FillRequest request = namedQueryRequest().setImportSpace(SPACE).replaceTemplates(id -> QUERY_TEMPLATE);
+        fillerWithNames().fill(request);
+        assertTrue(asked.isEmpty(), asked.toString());
     }
 
 }
