@@ -189,4 +189,53 @@ class TransformContextTest {
         }
     }
 
+    @Test
+    void makeDefaultLoadsTheKeyThatTheProfileNames() throws Exception {
+        KeyPair key = anyKey();
+
+        try (MockedConstruction<NanopubProfile> profile = mockConstruction(NanopubProfile.class, (mock, ctx) -> {
+            when(mock.getOrcidId()).thenReturn(SIGNER.stringValue());
+            when(mock.getPrivateKeyPath()).thenReturn("/keys/project/id_rsa");
+        });
+             MockedStatic<SignNanopub> signNanopub = mockStatic(SignNanopub.class)) {
+            signNanopub.when(() -> SignNanopub.loadKey("/keys/project/id_rsa", SignatureAlgorithm.RSA)).thenReturn(key);
+
+            TransformContext context = TransformContext.makeDefault();
+
+            assertEquals(key, context.getKey());
+            assertEquals(SignatureAlgorithm.RSA, context.getSignatureAlgorithm());
+        }
+    }
+
+    @Test
+    void makeDefaultLoadsTheDefaultKeyIfTheProfileNamesNone() throws Exception {
+        KeyPair key = anyKey();
+
+        try (MockedConstruction<NanopubProfile> profile = mockConstruction(NanopubProfile.class,
+                (mock, ctx) -> when(mock.getOrcidId()).thenReturn(SIGNER.stringValue()));
+             MockedStatic<SignNanopub> signNanopub = mockStatic(SignNanopub.class)) {
+            signNanopub.when(() -> SignNanopub.loadKey(TransformContext.DEFAULT_KEY_PATH, SignatureAlgorithm.RSA)).thenReturn(key);
+
+            assertEquals(key, TransformContext.makeDefault().getKey());
+        }
+    }
+
+    @Test
+    void makeDefaultReadsTheGivenProfileFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path profileFile = dir.resolve("profile.yaml");
+        java.nio.file.Files.writeString(profileFile, "orcid_id: " + SIGNER + "\nprivate_key: " + dir.resolve("id_dsa") + "\n");
+        KeyPair key = anyKey();
+
+        try (MockedStatic<SignNanopub> signNanopub = mockStatic(SignNanopub.class)) {
+            // The algorithm is told from the name of the key file, as the sign command tells it.
+            signNanopub.when(() -> SignNanopub.loadKey(dir.resolve("id_dsa").toString(), SignatureAlgorithm.DSA)).thenReturn(key);
+
+            TransformContext context = TransformContext.makeDefault(profileFile.toFile());
+
+            assertEquals(key, context.getKey());
+            assertEquals(SignatureAlgorithm.DSA, context.getSignatureAlgorithm());
+            assertEquals(SIGNER, context.getSigner());
+        }
+    }
+
 }

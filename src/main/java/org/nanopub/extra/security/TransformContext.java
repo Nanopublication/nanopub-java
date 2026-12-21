@@ -10,6 +10,7 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.nanopub.NanopubProfile;
 import org.nanopub.trusty.CrossRefResolver;
 
+import java.io.File;
 import java.security.KeyPair;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,23 +32,41 @@ public class TransformContext {
     private static ValueFactory vf = SimpleValueFactory.getInstance();
 
     /**
-     * Creates a default TransformContext.
+     * Creates a TransformContext from the profile file at its default place,
+     * {@code ~/.nanopub/profile.yaml}.
      *
-     * @return a TransformContext with the default RSA algorithm, a key loaded from ~/.nanopub/id_rsa, and the signer IRI from the NanopubProfile.
+     * @return a TransformContext as {@link #makeDefault(File)} gives it for that profile file
      */
     public static TransformContext makeDefault() {
+        return makeDefault(null);
+    }
+
+    /**
+     * Creates a TransformContext from a profile file. The key is the one that the profile names
+     * as {@code private_key}, or else the one at {@link #DEFAULT_KEY_PATH}. The algorithm is DSA
+     * for a key file whose name ends in {@code _dsa}, and RSA otherwise. The signer is the one
+     * that the profile names as {@code orcid_id}; there is none if the profile names none, or
+     * if there is no such file.
+     *
+     * @param profileFile the profile file, or null for {@code ~/.nanopub/profile.yaml}
+     * @return a TransformContext with the key and the signer of the profile
+     */
+    public static TransformContext makeDefault(File profileFile) {
         IRI signerIri = null;
-        NanopubProfile profile = new NanopubProfile(NanopubProfile.IMPLICIT_PROFILE_FILE_NAME);
+        NanopubProfile profile = new NanopubProfile(profileFile != null ? profileFile.getPath() : NanopubProfile.IMPLICIT_PROFILE_FILE_NAME);
         if (profile.getOrcidId() != null) {
             signerIri = vf.createIRI(profile.getOrcidId());
         }
+        String keyPath = profile.getPrivateKeyPath() != null ? profile.getPrivateKeyPath() : DEFAULT_KEY_PATH;
+        // Assuming RSA if no other information is available, as the sign command does
+        SignatureAlgorithm algorithm = keyPath.endsWith("_dsa") ? SignatureAlgorithm.DSA : RSA;
         KeyPair key;
         try {
-            key = SignNanopub.loadKey(DEFAULT_KEY_PATH, RSA);
+            key = SignNanopub.loadKey(keyPath, algorithm);
         } catch (Exception ex) {
             throw new RuntimeException("Could not load key " + ex.getMessage());
         }
-        return new TransformContext(RSA, key, signerIri, false, false, false);
+        return new TransformContext(algorithm, key, signerIri, false, false, false);
     }
 
     private SignatureAlgorithm algorithm;
