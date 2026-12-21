@@ -5,16 +5,22 @@ import org.mockito.MockedStatic;
 import org.nanopub.Nanopub;
 import org.nanopub.extra.server.GetNanopub;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 
 /**
- * Tests for {@link NanopubResolver#DEFAULT}.
+ * Tests for the resolvers that {@link NanopubResolver} gives.
  */
 class NanopubResolverTest {
 
@@ -65,6 +71,56 @@ class NanopubResolverTest {
             assertNull(resolver.getNanopub("https://example.org/not-a-nanopub"));
             network.verify(() -> GetNanopub.get(CODE), never());
         }
+    }
+
+    // ---------- nanopublications at hand ----------
+
+    private static final String LOCAL_CODE = TemplateComplianceCheckerTest.QUERY;
+
+    @Test
+    void nanopublicationAtHandIsFoundWithoutAskingForIt() throws Exception {
+        Nanopub local = TemplateComplianceCheckerTest.load(LOCAL_CODE);
+        List<String> askedFor = new ArrayList<>();
+        NanopubResolver resolver = NanopubResolver.forNanopubs(List.of(local), id -> {
+            askedFor.add(id);
+            return nanopub;
+        });
+
+        String uri = local.getUri().stringValue();
+        assertSame(local, resolver.getNanopub(uri));
+        // By an IRI within it, as a template is named by its node, and by its artifact code:
+        assertSame(local, resolver.getNanopub(uri + "/template"));
+        assertSame(local, resolver.getNanopub(uri + "#assertion"));
+        assertSame(local, resolver.getNanopub(LOCAL_CODE));
+        assertSame(local, resolver.getNanopub("http://purl.org/np/" + LOCAL_CODE));
+        assertTrue(askedFor.isEmpty(), askedFor.toString());
+
+        // All others are asked for:
+        assertSame(nanopub, resolver.getNanopub("https://w3id.org/np/" + CODE));
+        assertEquals(List.of("https://w3id.org/np/" + CODE), askedFor);
+    }
+
+    @Test
+    void nothingElseIsRetrievedWithNoneAsTheFallback() throws Exception {
+        NanopubResolver resolver = NanopubResolver.forNanopubs(List.of(TemplateComplianceCheckerTest.load(LOCAL_CODE)), NanopubResolver.NONE);
+        assertNull(resolver.getNanopub("https://w3id.org/np/" + CODE));
+        assertNull(resolver.getNanopub(null));
+    }
+
+    @Test
+    void nanopublicationsOfFilesAreFound() throws Exception {
+        File file = TemplateComplianceCheckerTest.resourceFile(LOCAL_CODE);
+        NanopubResolver resolver = NanopubResolver.forFiles(List.of(file), NanopubResolver.NONE);
+
+        Nanopub found = resolver.getNanopub(LOCAL_CODE);
+        assertEquals(TemplateComplianceCheckerTest.load(LOCAL_CODE).getUri(), found.getUri());
+        assertNull(resolver.getNanopub("https://w3id.org/np/" + CODE));
+    }
+
+    @Test
+    void fileThatCannotBeReadIsReported() {
+        File missing = new File("no-such-file.trig");
+        assertThrows(IOException.class, () -> NanopubResolver.forFiles(List.of(missing), NanopubResolver.NONE));
     }
 
 }

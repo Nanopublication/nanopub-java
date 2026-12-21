@@ -7,6 +7,8 @@ import org.nanopub.Nanopub;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,16 +36,30 @@ final class LocalNanopubs {
      * @throws IOException if a file cannot be read or holds no valid nanopublications
      */
     static NanopubResolver resolver(List<String> files, NanopubResolver fallback) throws IOException {
-        Map<String, Nanopub> local = new HashMap<>();
+        List<Nanopub> nanopubs = new ArrayList<>();
         for (String file : files) {
             try {
-                MultiNanopubRdfHandler.process(new File(file), np -> local.put(np.getUri().stringValue(), np));
+                MultiNanopubRdfHandler.process(new File(file), nanopubs::add);
             } catch (RDF4JException | MalformedNanopubException ex) {
                 throw new IOException("Cannot read nanopublication file " + file + ": " + ex.getMessage(), ex);
             }
         }
+        return resolver(nanopubs, fallback);
+    }
+
+    /**
+     * Returns a resolver that finds the given nanopublications, and asks the given resolver
+     * for all others.
+     *
+     * @param nanopubs the nanopublications at hand
+     * @param fallback the resolver for all other nanopublications
+     * @return the resolver
+     */
+    static NanopubResolver resolver(Collection<? extends Nanopub> nanopubs, NanopubResolver fallback) {
+        Map<String, Nanopub> local = new HashMap<>();
+        for (Nanopub np : nanopubs) local.put(np.getUri().stringValue(), np);
         return id -> {
-            Nanopub found = find(local, id);
+            Nanopub found = id == null ? null : find(local, id);
             return found != null ? found : fallback.getNanopub(id);
         };
     }
