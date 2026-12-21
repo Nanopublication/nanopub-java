@@ -9,6 +9,7 @@ on:
       - 'bin/install.ps1'
       - 'mkdocs.yml'
       - 'pyproject.toml'
+      - '.python-version'
       - 'uv.lock'
       - '.github/workflows/docs.yml'
 
@@ -17,9 +18,6 @@ permissions:
 
 jobs:
   publish:
-    env:
-      PYTHON_VERSION: "3.14"
-
     runs-on: ubuntu-latest
 
     steps:
@@ -32,7 +30,6 @@ jobs:
       - name: Install uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
 
       - name: Install the project dependencies
