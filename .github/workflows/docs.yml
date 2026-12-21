@@ -9,7 +9,7 @@ on:
       - 'bin/install.ps1'
       - 'mkdocs.yml'
       - 'pyproject.toml'
-      - 'poetry.lock'
+      - 'uv.lock'
       - '.github/workflows/docs.yml'
 
 permissions:
@@ -19,7 +19,6 @@ jobs:
   publish:
     env:
       PYTHON_VERSION: "3.14"
-      POETRY_VERSION: 2.3.2
 
     runs-on: ubuntu-latest
 
@@ -30,18 +29,14 @@ jobs:
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Install poetry
-        uses: abatilo/actions-poetry@3765cf608f2d4a72178a9fc5b918668e542b89b1 # v4.0.0
-        with:
-          poetry-version: ${{ env.POETRY_VERSION }}
+          enable-cache: true
 
       - name: Install the project dependencies
-        run: poetry install
+        run: uv sync --locked --group docs
 
       # Served as https://nanopublication.github.io/nanopub-java/install.{sh,ps1} so
       # the install one-liners do not depend on raw.githubusercontent.com
@@ -51,4 +46,4 @@ jobs:
       - name: Deploy MkDocs on GitHub Pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: poetry run mkdocs gh-deploy --force
+        run: uv run --locked mkdocs gh-deploy --force
