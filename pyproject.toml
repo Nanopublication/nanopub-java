@@ -11,7 +11,7 @@ docs = [
     "mkdocs>=1.6.1,<2",
     "mkdocs-material>=9.6.15,<10",
     "mkdocs-autorefs>=1.4.2,<2",
-    "mkdocstrings-python>=1.16.12,<2",
+    "mkdocstrings-python>=2.0.11,<3",
 ]
 
 [tool.uv]
