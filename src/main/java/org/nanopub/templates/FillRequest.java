@@ -171,7 +171,8 @@ public class FillRequest implements Serializable {
 
     /**
      * Sets the space whose short names the request can use for its templates in place of
-     * their IRIs (see {@link TemplateNames}).
+     * their IRIs (see {@link TemplateNames}). A {@link TemplateFiller} replaces the names by
+     * what they stand for in this space when it fills the request.
      *
      * @param importSpace the IRI of the space, or its path in the namespace of spaces; or
      *                      null for none

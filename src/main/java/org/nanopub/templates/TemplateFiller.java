@@ -75,9 +75,14 @@ import java.util.regex.Pattern;
  * looked up: no other version is used in its place. The nanopublication names the versions
  * it was made from ({@code nt:wasCreatedFromTemplate} and so on).
  * <p>
+ * A request can also name a template by a short name that a space gives it, such as
+ * {@code evidence-item}, if it names that space ({@link FillRequest#setImportSpace(String)},
+ * see {@link TemplateNames}). The name is replaced in the request by the IRI it stands for,
+ * which is then used as above.
+ * <p>
  * The nanopublication is not signed, and its URI is a temporary one that it loses when it is
- * signed. Apart from the latest version of a template, where that is asked for, a filler
- * looks nothing up: the labels of values chosen from a list
+ * signed. Apart from the latest version of a template and what a short name stands for,
+ * where that is asked for, a filler looks nothing up: the labels of values chosen from a list
  * ({@code nt:hasLabelFromApi}) are stated only as far as the request gives them, for an IRI
  * ({@link FillRequest#setLabelFromApi(String, String)}) or along with the value of a
  * placeholder ({@link TemplateValues#setLabel(String, String)}).
@@ -168,6 +173,11 @@ public class TemplateFiller {
 
     /**
      * Makes the nanopublication a request describes.
+     * <p>
+     * A template that the request names by a short name is looked up in the space of the
+     * request ({@link FillRequest#getImportSpace()}), and the request then names it by the
+     * IRI that the name stands for, so that it can be seen afterwards which template was
+     * used. A request without short names is left as it is.
      *
      * @param request the templates, the values and the creator
      * @return the nanopublication, not signed
@@ -176,6 +186,8 @@ public class TemplateFiller {
      */
     public Nanopub fill(FillRequest request) throws TemplateFillException {
         Objects.requireNonNull(request, "request");
+        TemplateNames.resolve(request, null, versionLookups, message -> {
+        });
         List<String> problems = new ArrayList<>();
 
         Template assertionTemplate = getTemplate(request.getTemplate(), request.usesLatestTemplateVersion(), "assertion", problems);
