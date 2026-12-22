@@ -115,7 +115,7 @@ class SignNanopubTest {
             // read nanopub from file
             NanopubImpl testNano = new NanopubImpl(outFile, RDFFormat.TRIG);
             String testedArtifactCode = TrustyUriUtils.getArtifactCode(testNano.getUri().toString());
-            assertEquals(testedArtifactCode, transformTestCase.getSignedEntry().getArtifactCode(), "Problem with file: " + testFile.getName());
+            assertEquals(testedArtifactCode, transformTestCase.getSignedEntry().getArtifactCode().toString(), "Problem with file: " + testFile.getName());
 
             assertNotNull(SignatureUtils.getSignatureElement(testNano), "No signature element found in signed nanopub: " + testFile.getName());
             assertFalse(SignatureUtils.getSignatureElement(testNano).getSigners().isEmpty(), "No signers found in signed nanopub: " + testFile.getName());
@@ -155,7 +155,7 @@ class SignNanopubTest {
             NanopubImpl testNano = new NanopubImpl(outFile, RDFFormat.TRIG);
             String testedArtifactCode = TrustyUriUtils.getArtifactCode(testNano.getUri().toString());
 
-            assertEquals(testedArtifactCode, transformTestCase.getSignedEntry().getArtifactCode(), "Problem with file: " + testFile.getName());
+            assertEquals(testedArtifactCode, transformTestCase.getSignedEntry().getArtifactCode().toString(), "Problem with file: " + testFile.getName());
 
             assertNotNull(SignatureUtils.getSignatureElement(testNano), "No signature element found in signed nanopub: " + testFile.getName());
             assertFalse(SignatureUtils.getSignatureElement(testNano).getSigners().isEmpty(), "No signers found in signed nanopub: " + testFile.getName());
