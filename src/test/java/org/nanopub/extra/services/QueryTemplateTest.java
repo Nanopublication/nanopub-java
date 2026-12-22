@@ -12,7 +12,6 @@ import org.nanopub.Nanopub;
 import org.nanopub.NanopubAlreadyFinalizedException;
 import org.nanopub.NanopubCreator;
 import org.nanopub.NanopubImpl;
-import org.eclipse.rdf4j.query.parser.sparql.SPARQLParser;
 import org.nanopub.extra.server.GetNanopub;
 import org.nanopub.testsuite.NanopubTestSuite;
 import org.nanopub.testsuite.TestSuiteEntry;
@@ -30,6 +29,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 
+/**
+ * Tests for {@link QueryTemplate} on query nanopublications: how a query is found and read,
+ * and what is wrong with one that cannot be read. What the names of placeholders say and how
+ * a query expands is tested with the cases of the nanopublication test suite, in
+ * {@link QueryTemplateTestSuiteTest}.
+ */
 class QueryTemplateTest {
 
     // Fixture: a no-placeholder grlc query.
@@ -182,42 +187,6 @@ class QueryTemplateTest {
     // Static helpers
 
     @Test
-    void isIriPlaceholder() {
-        assertTrue(QueryTemplate.isIriPlaceholder("foo_iri"));
-        assertTrue(QueryTemplate.isIriPlaceholder("foo_multi_iri"));
-        assertFalse(QueryTemplate.isIriPlaceholder("foo"));
-    }
-
-    @Test
-    void isOptionalPlaceholder() {
-        assertTrue(QueryTemplate.isOptionalPlaceholder("__foo"));
-        assertFalse(QueryTemplate.isOptionalPlaceholder("_foo"));
-        assertFalse(QueryTemplate.isOptionalPlaceholder("foo"));
-    }
-
-    @Test
-    void isMultiPlaceholder() {
-        assertTrue(QueryTemplate.isMultiPlaceholder("foo_multi"));
-        assertTrue(QueryTemplate.isMultiPlaceholder("foo_multi_iri"));
-        assertTrue(QueryTemplate.isMultiPlaceholder("foo_multi_val"));
-        assertFalse(QueryTemplate.isMultiPlaceholder("foo_iri"));
-        assertFalse(QueryTemplate.isMultiPlaceholder("foo"));
-    }
-
-    @Test
-    void getParamName() {
-        assertEquals("foo", QueryTemplate.getParamName("_foo"));
-        assertEquals("foo", QueryTemplate.getParamName("__foo"));
-        assertEquals("foo", QueryTemplate.getParamName("_foo_iri"));
-        assertEquals("foo", QueryTemplate.getParamName("__foo_iri"));
-        assertEquals("foo", QueryTemplate.getParamName("_foo_multi"));
-        assertEquals("foo", QueryTemplate.getParamName("_foo_multi_iri"));
-        assertEquals("foo", QueryTemplate.getParamName("__foo_multi_iri"));
-        assertEquals("foo", QueryTemplate.getParamName("_foo_multi_val"));
-        assertEquals("foo", QueryTemplate.getParamName("__foo_multi_val"));
-    }
-
-    @Test
     void serializeIri() {
         assertEquals("<https://example.org>", QueryTemplate.serializeIri("https://example.org"));
     }
@@ -325,123 +294,6 @@ class QueryTemplateTest {
         );
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> new QueryTemplate(np));
         assertTrue(ex.getMessage().contains("Invalid SPARQL"));
-    }
-
-    // expandQuery — multi-placeholder variants
-
-    @Test
-    void expandQueryMultiIriPlaceholder() throws Exception {
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { values ?_items_multi_iri {} ?s ?p ?_items_multi_iri }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        String expanded = qt.expandQuery(Map.of("items",
-                List.of("https://example.org/a", "https://example.org/b")));
-        assertTrue(expanded.contains("<https://example.org/a>"));
-        assertTrue(expanded.contains("<https://example.org/b>"));
-        assertFalse(expanded.contains("{}"), "VALUES block should have been filled");
-    }
-
-    @Test
-    void expandQueryMultiLiteralPlaceholder() throws Exception {
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { values ?_tags_multi {} ?s ?p ?_tags_multi }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        String expanded = qt.expandQuery(Map.of("tags", List.of("alpha", "beta")));
-        assertTrue(expanded.contains("\"alpha\""));
-        assertTrue(expanded.contains("\"beta\""));
-    }
-
-    @Test
-    void expandQueryMultiValPlaceholder() throws Exception {
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { values ?_tags_multi_val {} ?s ?p ?_tags_multi_val }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        String expanded = qt.expandQuery(Map.of("tags", List.of("alpha", "beta")));
-        assertTrue(expanded.contains("\"alpha\""));
-        assertTrue(expanded.contains("\"beta\""));
-        assertFalse(expanded.contains("{}"), "VALUES block should have been filled");
-    }
-
-    @Test
-    void expandQueryOptionalMultiMissingRemovesValuesBlock() throws Exception {
-        // Reference the placeholder in the body too, so the SPARQL parser picks it
-        // up as a Var (an empty VALUES alone compiles to BindingSetAssignment, which
-        // the Var visitor doesn't traverse).
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { values ?__tags_multi {} . optional { ?s ?p ?__tags_multi } }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        assertTrue(qt.getPlaceholdersList().contains("__tags_multi"),
-                "placeholder should be detected; got " + qt.getPlaceholdersList());
-        String expanded = qt.expandQuery(Map.of());
-        assertFalse(expanded.contains("values ?__tags_multi"),
-                "optional multi placeholder with no value should strip the VALUES block; got: " + expanded);
-        assertFalse(expanded.contains("{}"),
-                "the empty VALUES block (and its trailing dot) should be fully removed; got: " + expanded);
-        // The removed block was followed by a `.`; the result must still be valid SPARQL.
-        new SPARQLParser().parseQuery(expanded, null);
-    }
-
-    @Test
-    void expandQueryMissingMultiValRemovesValuesBlock() throws Exception {
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { values ?__tags_multi_val {} . optional { ?s ?p ?__tags_multi_val } }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        assertTrue(qt.getPlaceholdersList().contains("__tags_multi_val"),
-                "placeholder should be detected; got " + qt.getPlaceholdersList());
-        String expanded = qt.expandQuery(Map.of());
-        assertFalse(expanded.contains("values ?__tags_multi_val"),
-                "missing _multi_val placeholder should strip the VALUES block; got: " + expanded);
-        assertFalse(expanded.contains("{}"),
-                "the empty VALUES block (and its trailing dot) should be fully removed; got: " + expanded);
-        new SPARQLParser().parseQuery(expanded, null);
-    }
-
-    @Test
-    void expandQueryLiteralSingleSubstitution() throws Exception {
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1", "select ?s where { ?s rdfs:label ?_label }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        String expanded = qt.expandQuery(Map.of("label", List.of("hello \"world\"")));
-        assertTrue(expanded.contains("\"hello \\\"world\\\"\""),
-                "literal should be substituted and embedded quotes escaped; got: " + expanded);
-        assertFalse(expanded.contains("?_label"));
-    }
-
-    @Test
-    void expandQueryWordBoundaryDoesNotMatchPrefix() throws Exception {
-        // Both `?_x` and `?_x_iri` share param name "x" (getParamName strips _iri).
-        // The word-boundary lookahead in the substitution regex must prevent `?_x`
-        // from partially matching `?_x_iri` when replacing the bare placeholder.
-        Nanopub np = buildGrlcNanopub(
-                FAKE_TRUSTY_URI,
-                Map.of(FAKE_TRUSTY_URI + "/q1",
-                        "select ?s where { ?s ?_x ?o . ?s ?_x_iri ?o }")
-        );
-        QueryTemplate qt = new QueryTemplate(np);
-        String expanded = qt.expandQuery(Map.of("x", List.of("https://example.org/x")));
-        assertTrue(expanded.contains("<https://example.org/x>"),
-                "iri form should be substituted as IRI; got: " + expanded);
-        assertTrue(expanded.contains("\"https://example.org/x\""),
-                "bare form should be substituted as literal; got: " + expanded);
-        assertFalse(expanded.contains("?_x_iri"),
-                "iri placeholder should have been substituted; got: " + expanded);
     }
 
 }

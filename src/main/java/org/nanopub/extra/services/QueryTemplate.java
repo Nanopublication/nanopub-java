@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 
 /**
  * A parameterizable SPARQL query template extracted from a nanopublication.
@@ -47,6 +48,8 @@ public class QueryTemplate implements Serializable {
 
     private static final String ID_REGEX = "RA[A-Za-z0-9\\-_]{43}[/#][^/#]+";
     private static final String URI_REGEX = "https?://.*[^A-Za-z0-9\\-_]" + ID_REGEX;
+    // The keyword of a VALUES block, which SPARQL reads in any case; kept as it is written.
+    private static final String VALUES_KEYWORD = "((?i:values))";
 
     private final String queryId;
     private final String artifactCode;
@@ -310,7 +313,7 @@ public class QueryTemplate implements Serializable {
                     throw new IllegalArgumentException("Missing value for non-optional placeholder: " + ph);
                 }
                 if (isMultiPlaceholder(ph)) {
-                    expanded = expanded.replaceAll("values\\s*\\?" + ph + "\\s*\\{\\s*\\}(\\s*\\.)?", "");
+                    expanded = expanded.replaceAll(VALUES_KEYWORD + "\\s*\\?" + ph + "\\s*\\{\\s*\\}(\\s*\\.)?", "");
                 }
                 continue;
             }
@@ -320,14 +323,14 @@ public class QueryTemplate implements Serializable {
                     valueList.append(isIriPlaceholder(ph) ? serializeIri(v) : serializeLiteral(v)).append(" ");
                 }
                 expanded = expanded.replaceAll(
-                        "values\\s*\\?" + ph + "\\s*\\{\\s*\\}",
-                        "values ?" + ph + " { " + escapeSlashes(valueList.toString()) + "}"
+                        VALUES_KEYWORD + "\\s*\\?" + ph + "\\s*\\{\\s*\\}",
+                        "$1 ?" + ph + " { " + Matcher.quoteReplacement(valueList.toString()) + "}"
                 );
             } else {
                 String serialized = isIriPlaceholder(ph) ? serializeIri(values.get(0)) : serializeLiteral(values.get(0));
                 expanded = expanded.replaceAll(
                         "\\?" + ph + "(?![A-Za-z0-9_])",
-                        escapeSlashes(serialized)
+                        Matcher.quoteReplacement(serialized)
                 );
             }
         }
@@ -380,10 +383,6 @@ public class QueryTemplate implements Serializable {
     /** Escapes backslashes, newlines and double quotes for inclusion in a SPARQL literal. */
     public static String escapeLiteral(String s) {
         return s.replace("\\", "\\\\").replace("\n", "\\n").replace("\"", "\\\"");
-    }
-
-    private static String escapeSlashes(String s) {
-        return s.replace("\\", "\\\\");
     }
 
 }
