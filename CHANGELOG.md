@@ -1,3 +1,38 @@
+## [1.110.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.109.0...nanopub-1.110.0) (2026-12-24)
+
+### Features
+
+* **query:** add QueryRequest, to run a query as np query does ([ead298d](https://github.com/Nanopublication/nanopub-java/commit/ead298dd9a586d77249d6834018aec7707d07cd4))
+* **sign:** load the key that the profile names in TransformContext.makeDefault ([9b6081d](https://github.com/Nanopublication/nanopub-java/commit/9b6081d088e32cd44b717089bb6ed2ea62f9540c))
+* **templates:** add resolvers for nanopublications at hand and in files ([5bb5e5d](https://github.com/Nanopublication/nanopub-java/commit/5bb5e5d94c54c0ddf659ab16ba2ec282c5f24203))
+* **templates:** let TemplateFiller take the short names of a request ([44a5a4e](https://github.com/Nanopublication/nanopub-java/commit/44a5a4e3a211149213f5dbffad20e87963e4062d))
+
+### Dependency updates
+
+* **deps:** update dependency mkdocstrings-python to v2 ([40a748a](https://github.com/Nanopublication/nanopub-java/commit/40a748a284cb7ff25bada4291d835303b808f2dd))
+* **deps:** update dependency semantic-release-preconfigured-conventional-commits to v1.1.167 ([88ede6f](https://github.com/Nanopublication/nanopub-java/commit/88ede6fc0ea402aecf177fc037d091b75abc2c2c))
+* **deps:** update dependency semantic-release-preconfigured-conventional-commits to v1.1.168 ([35c4ca0](https://github.com/Nanopublication/nanopub-java/commit/35c4ca02dd6d5a6522bb80c45833a9dd1dc8f8bd))
+
+### Bug Fixes
+
+* **query:** look up a short name on the default query services if the test one does not know it ([a0d9726](https://github.com/Nanopublication/nanopub-java/commit/a0d9726dce4004cbc7eb43af4548ac252bd3681b))
+
+### Documentation
+
+* **java:** show what the commands do, with the Java API ([94db67c](https://github.com/Nanopublication/nanopub-java/commit/94db67cce665f02b9c3ec14016f5b40629b8488a))
+
+### Build and continuous integration
+
+* **deps:** update dependency node to v26.15.1 ([d0de785](https://github.com/Nanopublication/nanopub-java/commit/d0de785850ef84edf992ca43154f888b444702ed))
+* **docs:** pin Python 3.14 with a .python-version file ([c9d999f](https://github.com/Nanopublication/nanopub-java/commit/c9d999f56565c53d60ed88e12a79a4a5cc7cf28e))
+* **docs:** replace Poetry with uv ([73354e2](https://github.com/Nanopublication/nanopub-java/commit/73354e27a9d6bfddd04b9f45e4bacd7482a27f48))
+* **docs:** require Python 3.14 to lock mkdocstrings-python 2 ([0cc35ca](https://github.com/Nanopublication/nanopub-java/commit/0cc35ca9bffc9fc7cadf99f4f9b68be2bb0bf25e))
+
+### General maintenance
+
+* **release:** attach the CLI jar also under the fixed name nanopub.jar ([44e3e3e](https://github.com/Nanopublication/nanopub-java/commit/44e3e3e8237383493a525c19af766e8bdbab089d))
+* setting next snapshot version [skip ci] ([b8e7504](https://github.com/Nanopublication/nanopub-java/commit/b8e750472a87b44f5a518fb7296be6270e8f11c9))
+
 ## [1.109.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.108.0...nanopub-1.109.0) (2026-12-18)
 
 ### Features
