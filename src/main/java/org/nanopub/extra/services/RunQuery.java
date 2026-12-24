@@ -35,7 +35,7 @@ public class RunQuery extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-v", description = "Verbose: say on standard error which query a short name stands for, and which space is used for the parameter 'space'")
     private boolean verbose;
 
-    @com.beust.jcommander.Parameter(names = "--test", description = "Ask the test query service (" + QueryCall.TEST_INSTANCE_URL + ") instead of the default ones")
+    @com.beust.jcommander.Parameter(names = "--test", description = "Ask the test query service (" + QueryCall.TEST_INSTANCE_URL + ") instead of the default ones. A short name that the test query service does not know is looked up on the default ones")
     private boolean testInstance;
 
     /**
@@ -68,7 +68,10 @@ public class RunQuery extends CliRunner {
     void run() throws FailedApiCallException, APINotReachableException, NotEnoughAPIInstancesException, ShortNames.NotResolvedException, MissingParameterException {
         if (testInstance) {
             // The property takes precedence over the environment variable and over discovery.
-            // It holds for the lookup of a short name too.
+            // It holds for the lookup of a short name too, which goes to the default query
+            // services only if the test query service does not know the name (see names).
+            String before = System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            defaultInstances = QueryCall.TEST_INSTANCE_URL.equals(before) ? null : before;
             System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, QueryCall.TEST_INSTANCE_URL);
         }
         if (namesOf != null) {
@@ -84,7 +87,7 @@ public class RunQuery extends CliRunner {
         request.getParams().putAll(paramMap);
         QueryRef queryRef;
         try {
-            queryRef = request.prepare(NAMES, templateLoader);
+            queryRef = request.prepare(this::names, templateLoader);
         } catch (MissingParameterException ex) {
             if (verbose && spaceIri != null) System.err.println("Query '" + queryId + "' of the space <" + spaceIri + ">: " + ex.getQueryId());
             throw ex;
@@ -122,6 +125,39 @@ public class RunQuery extends CliRunner {
     // The names are looked up as the latest version of a template is: by a query, and a
     // lookup that fails says why. No nanopublication is needed for it.
     private static final Function<QueryRef, ApiResponse> NAMES = GovernedVersions.lookups(npId -> null)::query;
+
+    // With --test: the value that the property for the query services had before, or null if
+    // it had none. The default query services are those that this value names, or else those
+    // of the environment variable or of discovery.
+    private String defaultInstances;
+
+    /**
+     * Answers the query for the short names of a space. With {@code --test}, the test query
+     * service is asked first. If it knows no such name, the default query services are asked:
+     * a space is often defined on the live network only, also if its queries are run over
+     * the nanopublications of the test network. The query itself is run on the test query
+     * service in both cases.
+     */
+    private ApiResponse names(QueryRef ref) {
+        ApiResponse response = NAMES.apply(ref);
+        if (!testInstance || (response != null && !response.getData().isEmpty())) return response;
+        if (verbose) {
+            String space = String.join(", ", ref.getParams().get("space"));
+            String name = String.join(", ", ref.getParams().get("name"));
+            System.err.println("The test query service knows no short name" + (name.isEmpty() ? "s" : " '" + name + "'")
+                    + " of the space <" + space + ">: the default query services are asked");
+        }
+        try {
+            if (defaultInstances == null) {
+                System.clearProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            } else {
+                System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, defaultInstances);
+            }
+            return NAMES.apply(ref);
+        } finally {
+            System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, QueryCall.TEST_INSTANCE_URL);
+        }
+    }
 
     // What says which parameters a query has. It gives null for a query that cannot be
     // retrieved, and the parameters are then sent as given.
@@ -164,7 +200,7 @@ public class RunQuery extends CliRunner {
 
     private void printNamesOf() throws ShortNames.NotResolvedException {
         String spaceIri = ShortNames.getSpaceIri(namesOf);
-        List<ShortNames.Entry> entries = QueryNames.list(spaceIri, null, NAMES);
+        List<ShortNames.Entry> entries = QueryNames.list(spaceIri, null, this::names);
         if (entries.isEmpty()) {
             System.out.println("The space <" + spaceIri + "> gives no short names to queries.");
             return;

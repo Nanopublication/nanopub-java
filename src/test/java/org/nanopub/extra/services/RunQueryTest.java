@@ -203,6 +203,116 @@ public class RunQueryTest {
         }
     }
 
+    // ---------- short names with --test ----------
+
+    private static final String DEFAULT_INSTANCE = "https://query.example.org/";
+
+    private static boolean testInstanceIsAsked() {
+        return QueryCall.TEST_INSTANCE_URL.equals(System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+    }
+
+    /**
+     * Runs the command with query services that are mocked: the test query service knows the
+     * short name only if told so, and the default query services know it. Returns which
+     * query services were asked for the names and for the query, in this order.
+     */
+    private static List<String> runWithTestOption(boolean testServiceKnowsTheName, String instancesBefore, String... args) {
+        List<String> asked = new java.util.ArrayList<>();
+        String before = System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+        try (MockedStatic<QueryCall> queryCall = Mockito.mockStatic(QueryCall.class)) {
+            if (instancesBefore == null) {
+                System.clearProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            } else {
+                System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, instancesBefore);
+            }
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(RunQueryTest::isNamesQuery))).thenAnswer(call -> {
+                asked.add("names: " + System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+                return answer("text/csv", NAMES_HEADER + (testServiceKnowsTheName || !testInstanceIsAsked() ? NAME_ROW : ""));
+            });
+            queryCall.when(() -> QueryCall.run(Mockito.argThat(ref -> ref != null && QUERY_ID.equals(ref.getQueryId())))).thenAnswer(call -> {
+                asked.add("query: " + System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+                return answer("text/csv", "np\nhttps://example.org/np1\n");
+            });
+            RunQuery.main(args);
+            asked.add("after: " + System.getProperty(QueryCall.QUERY_INSTANCES_PROPERTY));
+        } finally {
+            if (before == null) {
+                System.clearProperty(QueryCall.QUERY_INSTANCES_PROPERTY);
+            } else {
+                System.setProperty(QueryCall.QUERY_INSTANCES_PROPERTY, before);
+            }
+        }
+        return asked;
+    }
+
+    @Test
+    void mainTakesAShortNameFromTheTestServiceIfItKnowsTheName() {
+        List<String> asked = new java.util.ArrayList<>();
+        String printed = captureStandardOutput(() -> asked.addAll(
+                runWithTestOption(true, null, "--test", "--import-space", "example", "test-query")));
+
+        assertEquals("\"np\"\n\"https://example.org/np1\"\n", printed);
+        assertEquals(List.of("names: " + QueryCall.TEST_INSTANCE_URL, "query: " + QueryCall.TEST_INSTANCE_URL,
+                "after: " + QueryCall.TEST_INSTANCE_URL), asked);
+    }
+
+    @Test
+    void mainLooksUpAShortNameOnTheDefaultServicesIfTheTestServiceDoesNotKnowIt() {
+        List<String> asked = new java.util.ArrayList<>();
+        String printed = captureStandardOutput(() -> asked.addAll(
+                runWithTestOption(false, null, "--test", "--import-space", "example", "test-query")));
+
+        // The name comes from the default query services, and the query is run on the test one.
+        assertEquals("\"np\"\n\"https://example.org/np1\"\n", printed);
+        assertEquals(List.of("names: " + QueryCall.TEST_INSTANCE_URL, "names: null", "query: " + QueryCall.TEST_INSTANCE_URL,
+                "after: " + QueryCall.TEST_INSTANCE_URL), asked);
+    }
+
+    @Test
+    void mainLooksUpAShortNameOnTheQueryServicesThatThePropertyNamed() {
+        List<String> asked = new java.util.ArrayList<>();
+        captureStandardOutput(() -> asked.addAll(
+                runWithTestOption(false, DEFAULT_INSTANCE, "--test", "--import-space", "example", "test-query")));
+
+        assertEquals(List.of("names: " + QueryCall.TEST_INSTANCE_URL, "names: " + DEFAULT_INSTANCE, "query: " + QueryCall.TEST_INSTANCE_URL,
+                "after: " + QueryCall.TEST_INSTANCE_URL), asked);
+    }
+
+    @Test
+    void mainAsksOnlyTheDefaultServicesForAShortNameWithoutTheTestOption() {
+        List<String> asked = new java.util.ArrayList<>();
+        captureStandardOutput(() -> asked.addAll(
+                runWithTestOption(false, DEFAULT_INSTANCE, "--import-space", "example", "test-query")));
+
+        assertEquals(List.of("names: " + DEFAULT_INSTANCE, "query: " + DEFAULT_INSTANCE, "after: " + DEFAULT_INSTANCE), asked);
+    }
+
+    @Test
+    void mainSaysWithVerboseThatTheDefaultServicesAreAskedForAShortName() {
+        String said = captureStandardError(() -> captureStandardOutput(() ->
+                runWithTestOption(false, null, "-v", "--test", "--import-space", "example", "test-query")));
+        assertTrue(said.contains("The test query service knows no short name 'test-query' of the space <" + SPACE
+                + ">: the default query services are asked"), said);
+
+        String notSaid = captureStandardError(() -> captureStandardOutput(() ->
+                runWithTestOption(true, null, "-v", "--test", "--import-space", "example", "test-query")));
+        assertTrue(!notSaid.contains("default query services"), notSaid);
+
+        String quiet = captureStandardError(() -> captureStandardOutput(() ->
+                runWithTestOption(false, null, "--test", "--import-space", "example", "test-query")));
+        assertEquals("", quiet);
+    }
+
+    @Test
+    void mainListsTheShortNamesOfTheDefaultServicesIfTheTestServiceKnowsNone() {
+        List<String> asked = new java.util.ArrayList<>();
+        String printed = captureStandardOutput(() -> asked.addAll(
+                runWithTestOption(false, null, "--test", "--names-of", SPACE)));
+
+        assertEquals("Short names of the space <" + SPACE + ">:\n  test-query  <https://w3id.org/np/" + QUERY_ID + ">  (pinned)\n", printed);
+        assertEquals(List.of("names: " + QueryCall.TEST_INSTANCE_URL, "names: null", "after: " + QueryCall.TEST_INSTANCE_URL), asked);
+    }
+
     // ---------- parameters of the query ----------
 
     /**
