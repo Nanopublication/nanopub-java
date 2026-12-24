@@ -727,8 +727,20 @@ A value given as `-p space=...` is kept. An optional parameter `space` is not fi
 is one of a query that is given by its ID.
 
 `np query --names-of example` lists the short names that a space gives to queries. The names of
-templates and the names of queries are separate lists. With `--test`, the names are looked up on
-the test query service too.
+templates and the names of queries are separate lists.
+
+With `--test`, a short name is looked up on the test query service first. If the test query
+service knows no such name of the space, the name is looked up on the default query services, and
+the query is still run on the test query service. A space that is defined on the live network
+only can therefore name a query that is run over the nanopublications of the test network:
+
+```
+np query --test --import-space example find-things -p text=example
+```
+
+With `-v`, the command says on standard error when it asks the default query services for a name.
+`--names-of` works the same way: it lists the names that the test query service knows, or else
+those that the default query services know.
 
 ### Parameters of a query
 
