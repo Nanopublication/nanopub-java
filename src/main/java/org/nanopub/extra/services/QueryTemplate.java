@@ -367,8 +367,23 @@ public class QueryTemplate implements Serializable {
         return placeholder.replaceFirst("^_+", "").replaceFirst("_multi_val$", "").replaceFirst("_iri$", "").replaceFirst("_multi$", "");
     }
 
-    /** Serializes a string as a SPARQL IRI ({@code <iri>}). */
+    /**
+     * Serializes a string as a SPARQL IRI ({@code <iri>}).
+     *
+     * <p>The value is put between the angle brackets as it is, so it must not contain a
+     * character that would end the IRI there. The characters refused are those the SPARQL
+     * grammar does not allow between the angle brackets (IRIREF).
+     *
+     * @throws IllegalArgumentException if the string contains a character that cannot be part
+     *                                  of a SPARQL IRI
+     */
     public static String serializeIri(String iri) {
+        for (int i = 0; i < iri.length(); i++) {
+            char c = iri.charAt(i);
+            if (c <= 0x20 || "<>\"{}|^`\\".indexOf(c) >= 0) {
+                throw new IllegalArgumentException("Not a valid IRI: character at position " + i + " is not allowed");
+            }
+        }
         return "<" + iri + ">";
     }
 
