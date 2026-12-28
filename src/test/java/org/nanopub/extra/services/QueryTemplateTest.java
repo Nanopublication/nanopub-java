@@ -220,6 +220,25 @@ class QueryTemplateTest {
     @Test
     void serializeIri() {
         assertEquals("<https://example.org>", QueryTemplate.serializeIri("https://example.org"));
+        assertEquals("<https://example.org/a%20b?x=1&y=%C3%A9#frag>", QueryTemplate.serializeIri("https://example.org/a%20b?x=1&y=%C3%A9#frag"));
+        assertEquals("<https://example.org/é/日本>", QueryTemplate.serializeIri("https://example.org/é/日本"));
+        assertEquals("<urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66>", QueryTemplate.serializeIri("urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66"));
+    }
+
+    @Test
+    void serializeIriRefusesCharactersThatEndTheIri() {
+        // none of these can stand between the angle brackets of a SPARQL IRI
+        String[] bad = {
+                "https://example.org/a> ?p ?o . ?s <https://example.org/b",
+                "https://example.org/a b", "https://example.org/a\nb", "https://example.org/a\tb",
+                "https://example.org/<", "https://example.org/>", "https://example.org/\"",
+                "https://example.org/{", "https://example.org/}", "https://example.org/|",
+                "https://example.org/^", "https://example.org/`", "https://example.org/\\",
+                "https://example.org/\u0000"
+        };
+        for (String s : bad) {
+            assertThrows(IllegalArgumentException.class, () -> QueryTemplate.serializeIri(s), s);
+        }
     }
 
     @Test
