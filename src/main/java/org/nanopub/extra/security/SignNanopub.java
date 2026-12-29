@@ -397,11 +397,12 @@ public class SignNanopub extends CliRunner {
      * @param keyFilename the path to the key file
      * @param algorithm   the signature algorithm used for the key
      * @return the loaded KeyPair
-     * @throws java.security.NoSuchAlgorithmException     if the specified algorithm is not available
+     * @throws java.security.NoSuchAlgorithmException     if the specified algorithm is not available, or no longer supported for signing
      * @throws java.io.IOException                        if an I/O error occurs while reading the key file
      * @throws java.security.spec.InvalidKeySpecException if the key specification is invalid
      */
     public static KeyPair loadKey(String keyFilename, SignatureAlgorithm algorithm) throws NoSuchAlgorithmException, IOException, InvalidKeySpecException {
+        algorithm.requireSupportedForSigning();
         keyFilename = SignatureUtils.getFullFilePath(keyFilename);
         KeyFactory kf = KeyFactory.getInstance(algorithm.name());
         String publicKeyFilename = keyFilename + ".pub";

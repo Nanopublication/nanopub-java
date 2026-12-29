@@ -116,7 +116,10 @@ public class LegacySignatureUtils {
      * @throws org.eclipse.rdf4j.rio.RDFHandlerException if there is an error in handling RDF
      * @throws net.trustyuri.TrustyUriException          if there is an error in handling URIs
      * @throws org.nanopub.MalformedNanopubException     if the nanopub is malformed
+     * @deprecated Signatures of this kind are made with DSA and SHA-1, and the nanopublication
+     * services do not read them. Sign with {@link SignatureUtils#createSignedNanopub} instead.
      */
+    @Deprecated
     public static Nanopub createSignedNanopub(Nanopub preNanopub, KeyPair key, IRI signer)
             throws GeneralSecurityException, RDFHandlerException, TrustyUriException, MalformedNanopubException {
         Signature dsaSignature = Signature.getInstance("SHA1withDSA");

@@ -437,15 +437,45 @@ class SignNanopubTest {
     }
 
     @Test
-    void picksTheDsaAlgorithmForDsaKeyFiles() throws Exception {
+    void refusesADsaKeyFile() throws Exception {
         Path tempDir = Files.createTempDirectory("test-sign-dsa");
         File input = writeToFile(tempDir.toFile(), "input.trig", preNanopub());
 
         SignNanopub signer = CliRunner.initJc(new SignNanopub(), new String[]{
-            "-k", tempDir + "/missing_dsa", "-s", "https://orcid.org/0000-0000-0000-0000", input.getPath()});
+            "-k", tempDir + "/id_dsa", "-s", "https://orcid.org/0000-0000-0000-0000", input.getPath()});
 
-        // the key cannot be read, but the file name has already selected the DSA algorithm
-        assertThrows(Exception.class, signer::run);
+        // The file name says that it is a DSA key, which is refused before the file is looked for.
+        Exception ex = assertThrows(Exception.class, signer::run);
+        assertTrue(messagesOf(ex).contains("Signing with DSA is no longer supported"), messagesOf(ex));
+    }
+
+    @Test
+    void loadKeyRefusesDsa() {
+        java.security.NoSuchAlgorithmException ex = assertThrows(java.security.NoSuchAlgorithmException.class,
+                () -> SignNanopub.loadKey("/does/not/exist/id_dsa", SignatureAlgorithm.DSA));
+        assertEquals("Signing with DSA is no longer supported; use RSA", ex.getMessage());
+    }
+
+    @Test
+    void signingRefusesDsa() throws Exception {
+        java.security.KeyPairGenerator generator = java.security.KeyPairGenerator.getInstance("DSA");
+        generator.initialize(2048);
+        TransformContext context = new TransformContext(SignatureAlgorithm.DSA, generator.generateKeyPair(),
+                null, false, false, false);
+        Nanopub preNanopub = preNanopub();
+
+        assertThrows(java.security.NoSuchAlgorithmException.class, () -> SignatureUtils.createSignedNanopub(preNanopub, context));
+    }
+
+    /**
+     * The messages of an exception and of its causes, one after the other.
+     */
+    private static String messagesOf(Throwable ex) {
+        StringBuilder messages = new StringBuilder();
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            messages.append(t.getMessage()).append(" | ");
+        }
+        return messages.toString();
     }
 
     // --------------------------------------------- output file integrity (#129)

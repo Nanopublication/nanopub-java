@@ -36,14 +36,34 @@ class MakeKeysTest {
 
         // sig alg specified
         CliRunner.initJc(new MakeKeys(), new String[]{"-a", "RSA"});
-        CliRunner.initJc(new MakeKeys(), new String[]{"-a", "DSA"});
 
         // path specified
         final String homeFolder = System.getProperty("user.home"); // Windows compatible since Java 8
         CliRunner.initJc(new MakeKeys(), new String[]{"-f", homeFolder});
 
         // both specified
-        CliRunner.initJc(new MakeKeys(), new String[]{"-a", "DSA", "-f", homeFolder});
+        CliRunner.initJc(new MakeKeys(), new String[]{"-a", "RSA", "-f", homeFolder});
+    }
+
+    @Test
+    void makeRefusesDsaAndCreatesNothing(@TempDir File tempDir) {
+        String prefix = new File(tempDir, "keys/id").getPath();
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> MakeKeys.make(prefix, SignatureAlgorithm.DSA));
+
+        assertEquals("Signing with DSA is no longer supported; use RSA", ex.getMessage());
+        assertFalse(new File(tempDir, "keys").exists());
+    }
+
+    @Test
+    void makeWithAProfileRefusesDsaAndCreatesNothing(@TempDir File tempDir) {
+        File profileFile = new File(tempDir, "profile.yaml");
+
+        assertThrows(IllegalArgumentException.class, () -> MakeKeys.make(new File(tempDir, "keys/id").getPath(),
+                SignatureAlgorithm.DSA, "https://orcid.org/0000-0000-0000-0000", profileFile));
+
+        assertFalse(new File(tempDir, "keys").exists());
+        assertFalse(profileFile.exists());
     }
 
     @Test

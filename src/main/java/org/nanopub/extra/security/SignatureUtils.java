@@ -144,6 +144,7 @@ public class SignatureUtils {
     public static Nanopub createSignedNanopub(Nanopub preNanopub, TransformContext c)
             throws GeneralSecurityException, RDFHandlerException, TrustyUriException, MalformedNanopubException {
 
+        c.getSignatureAlgorithm().requireSupportedForSigning();
         String preNanopubUri = preNanopub.getUri().stringValue();
         if (!preNanopub.getHeadUri().stringValue().startsWith(preNanopubUri) ||
             !preNanopub.getAssertionUri().stringValue().startsWith(preNanopubUri) ||

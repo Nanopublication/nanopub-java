@@ -238,4 +238,14 @@ class TransformContextTest {
         }
     }
 
+    @Test
+    void makeDefaultRefusesADsaKeyFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path profileFile = dir.resolve("profile.yaml");
+        java.nio.file.Files.writeString(profileFile, "orcid_id: " + SIGNER + "\nprivate_key: " + dir.resolve("id_dsa") + "\n");
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> TransformContext.makeDefault(profileFile.toFile()));
+
+        assertEquals("Could not load key Signing with DSA is no longer supported; use RSA", ex.getMessage());
+    }
+
 }

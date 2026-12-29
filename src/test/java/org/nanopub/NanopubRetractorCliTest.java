@@ -167,15 +167,15 @@ class NanopubRetractorCliTest {
     }
 
     @Test
-    void picksTheDsaAlgorithmForDsaKeyFiles() {
+    void refusesADsaKeyFile() {
         NanopubRetractorCli cli = CliRunner.initJc(new NanopubRetractorCli(), new String[]{
                 "-i", nanopubToRetract().getPath(),
                 "-k", "/does/not/exist/id_dsa",
                 "-s", SIGNER});
 
-        // the key cannot be read, but the file name has already selected the DSA algorithm
+        // The file name says that it is a DSA key, which is refused before the file is looked for.
         RuntimeException ex = assertThrows(RuntimeException.class, cli::run);
-        assertTrue(ex.getMessage().startsWith("Could not load key: "), ex.getMessage());
+        assertEquals("Could not load key: Signing with DSA is no longer supported; use RSA", ex.getMessage());
     }
 
     @Test
