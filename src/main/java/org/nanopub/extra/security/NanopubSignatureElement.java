@@ -4,6 +4,7 @@ import jakarta.xml.bind.DatatypeConverter;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -34,11 +35,36 @@ public class NanopubSignatureElement extends CryptoElement {
         return targetNanopubUri;
     }
 
+    /**
+     * Sets the signature from its literal. The statement that holds this literal is the one
+     * statement of a nanopublication that its signature does not cover, while the trusty URI
+     * does. It is therefore accepted in one form only, so that a signature belongs to exactly
+     * one nanopublication: a plain string literal with the Base64 text exactly as an encoder
+     * writes it.
+     *
+     * @param signatureLiteral the object of the npx:hasSignature statement
+     * @throws MalformedCryptoElementException if a signature is already set, or the literal is
+     *                                         not a plain string in canonical Base64 form
+     */
     void setSignatureLiteral(Literal signatureLiteral) throws MalformedCryptoElementException {
         if (signature != null) {
             throw new MalformedCryptoElementException("Two signatures found for signature element");
         }
-        signature = DatatypeConverter.parseBase64Binary(signatureLiteral.getLabel());
+        if (signatureLiteral.getLanguage().isPresent() || !XSD.STRING.equals(signatureLiteral.getDatatype())) {
+            throw new MalformedCryptoElementException("Signature has to be a plain string literal");
+        }
+        String label = signatureLiteral.getLabel();
+        byte[] bytes;
+        try {
+            bytes = DatatypeConverter.parseBase64Binary(label);
+        } catch (IllegalArgumentException ex) {
+            // The parser passes over most of what is not Base64, but not over everything.
+            bytes = null;
+        }
+        if (bytes == null || bytes.length == 0 || !DatatypeConverter.printBase64Binary(bytes).equals(label)) {
+            throw new MalformedCryptoElementException("Signature is not in canonical Base64 form");
+        }
+        signature = bytes;
     }
 
     /**

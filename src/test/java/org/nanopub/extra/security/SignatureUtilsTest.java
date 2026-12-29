@@ -1,9 +1,11 @@
 package org.nanopub.extra.security;
 
 import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.junit.jupiter.api.Test;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubCreator;
@@ -219,6 +221,75 @@ class SignatureUtilsTest {
         assertEquals(Set.of(signer), element.getSigners());
         // everything except the signature itself is signed over
         assertEquals(5, element.getTargetStatements().size());
+    }
+
+    /**
+     * A signature element that is complete, with the given literal as its signature.
+     */
+    private static Nanopub nanopubWithSignature(Literal signature) {
+        return nanopubWithPubinfo(signatureTarget(),
+                vf.createStatement(SIG, NPX.HAS_SIGNATURE, signature),
+                vf.createStatement(SIG, NPX.HAS_ALGORITHM, vf.createLiteral("RSA")),
+                vf.createStatement(SIG, NPX.HAS_PUBLIC_KEY, vf.createLiteral("a key")));
+    }
+
+    @Test
+    void getSignatureElementRefusesASignatureThatIsNotAPlainString() {
+        // The signature does not cover its own statement, so only one form of it is accepted.
+        for (Literal signature : List.of(
+                vf.createLiteral("AAAA", "en"),
+                vf.createLiteral("AAAA", XSD.TOKEN),
+                vf.createLiteral("AAAA", XSD.BASE64BINARY))) {
+            MalformedCryptoElementException ex = assertThrows(MalformedCryptoElementException.class,
+                    () -> SignatureUtils.getSignatureElement(nanopubWithSignature(signature)), signature.toString());
+            assertEquals("Signature has to be a plain string literal", ex.getMessage());
+        }
+    }
+
+    @Test
+    void getSignatureElementRefusesASignatureThatIsNotInCanonicalBase64() {
+        // "AAE=" are the bytes 0 and 1; every other text here is read as the same bytes or fewer.
+        for (String label : List.of("AA E=", "AAE=\n", "AAE=\r\n", "A!AE=", "AAF=", "AAE", "AAE==", "")) {
+            MalformedCryptoElementException ex = assertThrows(MalformedCryptoElementException.class,
+                    () -> SignatureUtils.getSignatureElement(nanopubWithSignature(vf.createLiteral(label))), "'" + label + "'");
+            assertEquals("Signature is not in canonical Base64 form", ex.getMessage());
+        }
+    }
+
+    @Test
+    void getSignatureElementAcceptsASignatureInCanonicalBase64() throws Exception {
+        for (String label : List.of("AAE=", "AAEC", "AA==", "c2lnbmF0dXJl", "+/+/")) {
+            assertNotNull(SignatureUtils.getSignatureElement(nanopubWithSignature(vf.createLiteral(label))), label);
+        }
+        // An explicit xsd:string is the same literal as a plain one.
+        assertNotNull(SignatureUtils.getSignatureElement(nanopubWithSignature(vf.createLiteral("AAE=", XSD.STRING))));
+    }
+
+    @Test
+    void aSignedNanopubIsReadAsItWasWritten() throws Exception {
+        Nanopub signed = signedNanopub();
+
+        assertTrue(SignatureUtils.hasValidSignature(SignatureUtils.getSignatureElement(signed)));
+    }
+
+    @Test
+    void aSignedNanopubWithItsSignatureWrittenDifferentlyIsRefused() throws Exception {
+        Nanopub signed = signedNanopub();
+        Set<Statement> pubinfo = new LinkedHashSet<>();
+        for (Statement st : signed.getPubinfo()) {
+            if (st.getPredicate().equals(NPX.HAS_SIGNATURE)) {
+                st = vf.createStatement(st.getSubject(), st.getPredicate(), vf.createLiteral(st.getObject().stringValue(), "en"), st.getContext());
+            }
+            pubinfo.add(st);
+        }
+        Nanopub rewritten = mock(Nanopub.class);
+        when(rewritten.getUri()).thenReturn(signed.getUri());
+        when(rewritten.getHead()).thenReturn(signed.getHead());
+        when(rewritten.getAssertion()).thenReturn(signed.getAssertion());
+        when(rewritten.getProvenance()).thenReturn(signed.getProvenance());
+        when(rewritten.getPubinfo()).thenReturn(pubinfo);
+
+        assertThrows(MalformedCryptoElementException.class, () -> SignatureUtils.getSignatureElement(rewritten));
     }
 
     // ------------------------------------------------------------- public keys

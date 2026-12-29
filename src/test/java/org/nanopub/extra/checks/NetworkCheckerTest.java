@@ -58,7 +58,7 @@ class NetworkCheckerTest {
     // A nanopublication with the given content of its assertion and publication info, in
     // Turtle, and signed with the given key if there is one.
     private static Nanopub nanopub(String uri, String assertion, String pubinfo, String key) throws Exception {
-        String signature = key == null ? "" : "sub:sig npx:hasAlgorithm \"RSA\" ; npx:hasPublicKey \"" + key + "\" ; npx:hasSignature \"signature\" ;"
+        String signature = key == null ? "" : "sub:sig npx:hasAlgorithm \"RSA\" ; npx:hasPublicKey \"" + key + "\" ; npx:hasSignature \"c2lnbmF0dXJl\" ;"
                 + " npx:hasSignatureTarget this: ; npx:signedBy <" + ME + "> .";
         String trig = """
                 @prefix this: <%1$s> .
