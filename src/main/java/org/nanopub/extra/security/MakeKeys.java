@@ -16,7 +16,7 @@ import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
 
 /**
- * Command line tool to create RSA or DSA key files for signing nanopublications.
+ * Command line tool to create RSA key files for signing nanopublications.
  */
 public class MakeKeys extends CliRunner {
 
@@ -28,7 +28,7 @@ public class MakeKeys extends CliRunner {
     @com.beust.jcommander.Parameter(names = "-f", description = "Path and file name prefix of key files")
     private String pathAndFilenamePrefix = DEFAULT_KEYFILE_PREFIX;
 
-    @com.beust.jcommander.Parameter(names = "-a", description = "Signature algorithm: either RSA or DSA, default is RSA")
+    @com.beust.jcommander.Parameter(names = "-a", description = "Signature algorithm: RSA, which is also the default (DSA is no longer supported for signing)")
     private SignatureAlgorithm algorithm = SignatureAlgorithm.RSA;
 
     @com.beust.jcommander.Parameter(names = "-s", description = "The IRI of the signer, typically an ORCID IRI. A profile file is then written too, which names the signer and the key files")
@@ -76,7 +76,7 @@ public class MakeKeys extends CliRunner {
      * created if the profile file exists already.
      *
      * @param pathAndFilenamePrefix The path and filename prefix for the key files
-     * @param algorithm             The signature algorithm to use (RSA or DSA)
+     * @param algorithm             The signature algorithm to use: RSA
      * @param signer                The IRI of the signer, typically an ORCID IRI
      * @param profileFile           The profile file to write
      * @throws java.io.IOException      If a file exists already, or cannot be written
@@ -96,13 +96,17 @@ public class MakeKeys extends CliRunner {
     }
 
     /**
-     * Creates RSA or DSA key files at the specified path and filename prefix.
+     * Creates RSA key files at the specified path and filename prefix.
      *
      * @param pathAndFilenamePrefix The path and filename prefix for the key files
-     * @param algorithm             The signature algorithm to use (RSA or DSA)
-     * @throws java.io.IOException If an I/O error occurs while creating key files
+     * @param algorithm             The signature algorithm to use: RSA
+     * @throws java.io.IOException      If an I/O error occurs while creating key files
+     * @throws IllegalArgumentException If the algorithm is one that is no longer supported
      */
     public static void make(String pathAndFilenamePrefix, SignatureAlgorithm algorithm) throws IOException {
+        if (!algorithm.isSupportedForSigning()) {
+            throw new IllegalArgumentException("Signing with " + algorithm.name() + " is no longer supported; use RSA");
+        }
 
         // Preparation:
         String pathAndFilename = SignatureUtils.getFullFilePath(pathAndFilenamePrefix) + "_" + algorithm.name().toLowerCase();

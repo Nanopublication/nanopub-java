@@ -43,8 +43,9 @@ public class TransformContext {
 
     /**
      * Creates a TransformContext from a profile file. The key is the one that the profile names
-     * as {@code private_key}, or else the one at {@link #DEFAULT_KEY_PATH}. The algorithm is DSA
-     * for a key file whose name ends in {@code _dsa}, and RSA otherwise. The signer is the one
+     * as {@code private_key}, or else the one at {@link #DEFAULT_KEY_PATH}. The algorithm is RSA; a
+     * key file whose name ends in {@code _dsa} is taken as a DSA key, which is no longer
+     * supported for signing, and is not loaded. The signer is the one
      * that the profile names as {@code orcid_id}; there is none if the profile names none, or
      * if there is no such file.
      *
