@@ -1,3 +1,18 @@
+## [1.111.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.110.0...nanopub-1.111.0) (2027-01-01)
+
+### Features
+
+* **sign:** retire DSA for signing ([b42a71b](https://github.com/Nanopublication/nanopub-java/commit/b42a71b93c396f60999dc847c264fd6dea827c88))
+
+### Bug Fixes
+
+* **query:** refuse a value for an IRI placeholder that is not an IRI ([9c2c2f0](https://github.com/Nanopublication/nanopub-java/commit/9c2c2f0a6a1970a591e18586b085d3a2c264de68))
+* **sign:** accept a signature literal in one form only ([5ae0aaf](https://github.com/Nanopublication/nanopub-java/commit/5ae0aafa61cc2bc95cd94b392db57cb50d1d6803))
+
+### General maintenance
+
+* setting next snapshot version ([4b9a72b](https://github.com/Nanopublication/nanopub-java/commit/4b9a72b433bdad0f37e73505a8329fdbc503b09b))
+
 ## [1.110.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.109.0...nanopub-1.110.0) (2026-12-24)
 
 ### Features
