@@ -170,6 +170,43 @@ class HtmlWriterTest {
     }
 
     @Test
+    void linksUrisWithAnAllowedScheme() {
+        String html = write(namespaces(), GRAPH,
+                vf.createIRI("https://example.org/a"), vf.createIRI("http://example.org/b"),
+                vf.createIRI("ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi"), vf.createIRI("did:example:123"));
+
+        assertTrue(html.contains("<a href=\"https://example.org/a\">"), html);
+        assertTrue(html.contains("<a href=\"http://example.org/b\">"), html);
+        assertTrue(html.contains("<a href=\"ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi\">"), html);
+        assertTrue(html.contains("<a href=\"did:example:123\">"), html);
+    }
+
+    /**
+     * The page is opened in a browser, where a link can do more than lead somewhere, so a URI
+     * with a scheme that {@link UriSchemes} does not allow is written as text.
+     */
+    @Test
+    void writesUrisWithAnotherSchemeAsText() {
+        String[] others = {"javascript:void(0)", "JavaScript:void(0)", "data:text/plain,x", "file:///tmp/x",
+                "mailto:someone@example.org", "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66"};
+        for (String other : others) {
+            String html = write(namespaces(), GRAPH, vf.createIRI(other));
+
+            assertFalse(html.contains("href=\"" + other), html);
+            assertTrue(html.contains("&lt;" + other + "&gt;"), html);
+        }
+    }
+
+    @Test
+    void writesANamespaceWithAnotherSchemeAsText() {
+        String html = write(namespaces("x", "urn:example/"), GRAPH, vf.createIRI("urn:example/thing"), vf.createIRI("urn:example/"));
+
+        assertFalse(html.contains("href=\"urn:"), html);
+        assertTrue(html.contains("@prefix x: &lt;urn:example/&gt; ."), html);
+        assertTrue(html.contains(" x:thing , x: . "), html);
+    }
+
+    @Test
     void writesNamespaceDeclarationsAsLinks() {
         String html = write(namespaces("ex", "https://example.org/"), GRAPH, vf.createLiteral("x"));
 

@@ -249,9 +249,9 @@ public class HtmlWriter extends TurtleWriter {
         writer.write(prefix);
         writer.write(": &lt;");
         String uriString = escapeHtml4(encodeURIString(name));
-        writer.write("<a href=\"" + uriString + "\">");
+        writer.write(linkStart(name, uriString));
         writer.write(uriString);
-        writer.write("</a>");
+        writer.write(linkEnd(name));
         writer.write("&gt; .<br/>");
         writer.writeEOL();
     }
@@ -309,10 +309,10 @@ public class HtmlWriter extends TurtleWriter {
         String prefix = namespaceTable.get(uriString);
         if (prefix != null) {
             // Exact match: no suffix required
-            writer.write("<a href=\"" + escapeHtml4(uriString) + "\">");
+            writer.write(linkStart(uriString, escapeHtml4(uriString)));
             writer.write(prefix);
             writer.write(":");
-            writer.write("</a>");
+            writer.write(linkEnd(uriString));
             if (usedPrefixes != null) {
                 usedPrefixes.add(prefix);
             }
@@ -376,19 +376,36 @@ public class HtmlWriter extends TurtleWriter {
 
         if (prefix != null) {
             // Namespace is mapped to a prefix; write abbreviated URI
-            writer.write("<a href=\"" + escapeHtml4(uriString) + "\">");
+            writer.write(linkStart(uriString, escapeHtml4(uriString)));
             writer.write(prefix);
             writer.write(":");
             writer.write(escapeHtml4(uriString.substring(splitIdx)));
-            writer.write("</a>");
+            writer.write(linkEnd(uriString));
         } else {
             // Write full URI
             writer.write("&lt;");
-            writer.write("<a href=\"" + escapeHtml4(uriString) + "\">");
+            writer.write(linkStart(uriString, escapeHtml4(uriString)));
             writer.write(escapeHtml4(encodeURIString(uriString)));
-            writer.write("</a>");
+            writer.write(linkEnd(uriString));
             writer.write("&gt;");
         }
+    }
+
+    /**
+     * Tells whether a URI is written as a link. Only a URI with one of the schemes that
+     * {@link UriSchemes} allows is: the page is opened in a browser, where a link with another
+     * scheme can do more than lead somewhere. Any other URI is written as text.
+     */
+    private static boolean isLinked(String uri) {
+        return UriSchemes.isAllowedUriScheme(uri);
+    }
+
+    private static String linkStart(String uri, String escapedUri) {
+        return isLinked(uri) ? "<a href=\"" + escapedUri + "\">" : "";
+    }
+
+    private static String linkEnd(String uri) {
+        return isLinked(uri) ? "</a>" : "";
     }
 
     /**
