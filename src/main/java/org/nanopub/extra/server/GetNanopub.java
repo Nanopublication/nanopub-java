@@ -363,7 +363,7 @@ public class GetNanopub extends CliRunner {
                 EntityUtils.consumeQuietly(resp.getEntity());
                 throw new IOException("Nanopub Registry not ready (status=" + status + "): " + registryInfo.getUrl());
             }
-            in = resp.getEntity().getContent();
+            in = UrlGuard.limit(resp.getEntity().getContent());
             if (simulateUnreliableConnection) {
                 in = new UnreliableInputStream(in);
             }

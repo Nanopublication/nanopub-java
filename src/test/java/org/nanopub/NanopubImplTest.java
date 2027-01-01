@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -62,12 +63,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import org.mockito.MockedStatic;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import org.nanopub.testsuite.NanopubTestSuite;
@@ -499,7 +503,7 @@ class NanopubImplTest {
     }
 
     /**
-     * Runs the given action with {@link NanopubUtils#getHttpClient()} answering
+     * Runs the given action with {@link NanopubUtils#getPublicOnlyHttpClient()} answering
      * with the given response.
      */
     private static void withHttpResponse(CloseableHttpResponse response, ThrowingRunnable action) throws Throwable {
@@ -507,7 +511,7 @@ class NanopubImplTest {
         // stubbing is reported as an unfinished one
         CloseableHttpClient client = httpClientReturning(response);
         try (MockedStatic<NanopubUtils> nanopubUtilsMock = mockStatic(NanopubUtils.class, CALLS_REAL_METHODS)) {
-            nanopubUtilsMock.when(NanopubUtils::getHttpClient).thenReturn(client);
+            nanopubUtilsMock.when(NanopubUtils::getPublicOnlyHttpClient).thenReturn(client);
             action.run();
         }
     }
@@ -515,6 +519,49 @@ class NanopubImplTest {
     private interface ThrowingRunnable {
 
         void run() throws Throwable;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:9292/np1", "http://127.0.0.1/np1", "http://10.0.0.7/np1", "http://registry:9292/np1",
+            "file:///tmp/np1.trig"})
+    void constructFromUrlAsksOnlyPublicWebAddresses(String address) throws Throwable {
+        CloseableHttpClient client = mock(CloseableHttpClient.class);
+        try (MockedStatic<NanopubUtils> nanopubUtilsMock = mockStatic(NanopubUtils.class, CALLS_REAL_METHODS)) {
+            nanopubUtilsMock.when(NanopubUtils::getPublicOnlyHttpClient).thenReturn(client);
+            URL url = new URI(address).toURL();
+
+            IOException ex = assertThrows(IOException.class, () -> new NanopubImpl(url));
+
+            assertTrue(ex.getMessage().startsWith("Refused to fetch"), ex.getMessage());
+            assertThrows(IOException.class, () -> new NanopubImpl(url, RDFFormat.TRIG));
+        }
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void constructFromUrlReadsNoMoreThanTheLimit() throws Throwable {
+        // a body without an end, of comment lines that a parser would read on and on
+        InputStream endless = new InputStream() {
+            private long position;
+
+            @Override
+            public int read() {
+                return position++ % 64 == 63 ? '\n' : '#';
+            }
+        };
+        CloseableHttpResponse response = httpResponse(200, "OK", "application/trig");
+        when(response.getEntity().getContent()).thenReturn(endless);
+        withHttpResponse(response, () -> {
+            URL url = new URI("https://example.org/np1").toURL();
+
+            Exception ex = assertThrows(Exception.class, () -> new NanopubImpl(url));
+
+            Throwable cause = ex;
+            while (cause.getCause() != null && !(cause instanceof IOException)) {
+                cause = cause.getCause();
+            }
+            assertTrue(String.valueOf(cause.getMessage()).contains("larger than"), String.valueOf(ex));
+        });
     }
 
     @Test

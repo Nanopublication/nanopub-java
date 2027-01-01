@@ -239,7 +239,9 @@ public class NanopubImpl implements NanopubWithNs, Serializable {
     }
 
     /**
-     * Creates a new NanopubImpl instance from the given URL and RDF format.
+     * Creates a new NanopubImpl instance from the given URL and RDF format. Only a public web
+     * address is fetched, and no more than {@link UrlGuard#MAX_RESPONSE_BYTES} are read, see
+     * {@link UrlGuard}.
      *
      * @param url    the URL of the nanopublication
      * @param format the RDF format of the nanopublication
@@ -249,12 +251,14 @@ public class NanopubImpl implements NanopubWithNs, Serializable {
      */
     public NanopubImpl(URL url, RDFFormat format) throws MalformedNanopubException, RDF4JException, IOException {
         HttpResponse response = getNanopub(url);
-        readStatements(response.getEntity().getContent(), format);
+        readStatements(UrlGuard.limit(response.getEntity().getContent()), format);
         init();
     }
 
     /**
-     * Creates a new NanopubImpl instance from the given URL.
+     * Creates a new NanopubImpl instance from the given URL. Only a public web address is
+     * fetched, and no more than {@link UrlGuard#MAX_RESPONSE_BYTES} are read, see
+     * {@link UrlGuard}.
      *
      * @param url the URL of the nanopublication
      * @throws org.nanopub.MalformedNanopubException             if the nanopublication is malformed
@@ -275,7 +279,7 @@ public class NanopubImpl implements NanopubWithNs, Serializable {
         if (!f.supportsContexts()) {
             f = RDFFormat.TRIG;
         }
-        readStatements(response.getEntity().getContent(), f);
+        readStatements(UrlGuard.limit(response.getEntity().getContent()), f);
         init();
     }
 
@@ -286,8 +290,9 @@ public class NanopubImpl implements NanopubWithNs, Serializable {
         } catch (IllegalArgumentException ex) {
             throw new IOException("invalid URL: " + url);
         }
+        UrlGuard.check(url.toString());
         get.setHeader("Accept", "application/trig; q=1, application/x-trig; q=1, text/x-nquads; q=0.1, application/trix; q=0.1");
-        HttpResponse response = NanopubUtils.getHttpClient().execute(get);
+        HttpResponse response = NanopubUtils.getPublicOnlyHttpClient().execute(get);
         int statusCode = response.getStatusLine().getStatusCode();
         if (statusCode == 404 || statusCode == 410) {
             throw new FileNotFoundException(response.getStatusLine().getReasonPhrase());
