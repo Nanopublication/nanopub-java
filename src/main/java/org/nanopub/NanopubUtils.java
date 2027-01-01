@@ -41,6 +41,7 @@ public class NanopubUtils {
     private static final Random random = new Random();
     private static final ValueFactory vf = SimpleValueFactory.getInstance();
     private static CloseableHttpClient httpClient;
+    private static CloseableHttpClient publicOnlyHttpClient;
 
     /**
      * The initial checksum for a Nanopub, which is a base64-encoded 32-byte zero array.
@@ -546,19 +547,46 @@ public class NanopubUtils {
     }
 
     /**
-     * Returns a singleton instance of CloseableHttpClient with a custom configuration.
+     * The most redirects that a request follows. A chain through w3id.org to the place a
+     * resource is served from takes two or three.
+     */
+    private static final int MAX_REDIRECTS = 10;
+
+    private static RequestConfig requestConfig() {
+        return RequestConfig.custom().setConnectTimeout(10000).setConnectionRequestTimeout(10000).setSocketTimeout(10000)
+                .setMaxRedirects(MAX_REDIRECTS).setCookieSpec(CookieSpecs.STANDARD).build();
+    }
+
+    /**
+     * Returns a singleton instance of CloseableHttpClient with a custom configuration. It is
+     * meant for requests to services that the program is set up to use, such as registries and
+     * query services. For a URL that comes from data, use {@link #getPublicOnlyHttpClient()}.
      *
      * @return a CloseableHttpClient instance
      */
     public static CloseableHttpClient getHttpClient() {
         if (httpClient == null) {
-            RequestConfig requestConfig = RequestConfig.custom().setConnectTimeout(10000).setConnectionRequestTimeout(10000).setSocketTimeout(10000).setCookieSpec(CookieSpecs.STANDARD).build();
             PoolingHttpClientConnectionManager connManager = new PoolingHttpClientConnectionManager();
             connManager.setDefaultMaxPerRoute(200);
             connManager.setMaxTotal(400);
-            httpClient = HttpClientBuilder.create().setDefaultRequestConfig(requestConfig).setConnectionManager(connManager).build();
+            httpClient = HttpClientBuilder.create().setDefaultRequestConfig(requestConfig()).setConnectionManager(connManager).build();
         }
         return httpClient;
+    }
+
+    /**
+     * Returns a singleton instance of CloseableHttpClient for requests to a URL that comes
+     * from data, such as an address found in a nanopublication. It connects to public addresses
+     * only, also where a request is redirected, see {@link UrlGuard}.
+     *
+     * @return a CloseableHttpClient instance that reaches public addresses only
+     */
+    public static synchronized CloseableHttpClient getPublicOnlyHttpClient() {
+        if (publicOnlyHttpClient == null) {
+            publicOnlyHttpClient = HttpClientBuilder.create().setDefaultRequestConfig(requestConfig())
+                    .setDnsResolver(UrlGuard.DNS_RESOLVER).setMaxConnPerRoute(20).setMaxConnTotal(100).build();
+        }
+        return publicOnlyHttpClient;
     }
 
     /**

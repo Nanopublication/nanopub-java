@@ -249,6 +249,14 @@ class IntroNanopubTest {
     }
 
     @Test
+    void extractWithoutAClientAsksOnlyPublicWebAddresses() {
+        for (String userId : new String[]{"http://localhost:9292/user", "http://10.0.0.7/user", "http://registry/user"}) {
+            IOException ex = assertThrows(IOException.class, () -> IntroNanopub.extract(userId, null));
+            assertTrue(ex.getMessage().startsWith("Refused to fetch"), ex.getMessage());
+        }
+    }
+
+    @Test
     void extractReportsAnUnsuccessfulResponse() throws Exception {
         HttpClient client = httpClientReturning(404, "");
 

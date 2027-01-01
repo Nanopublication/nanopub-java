@@ -18,6 +18,7 @@ import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler;
 import org.eclipse.rdf4j.rio.turtle.TurtleParser;
 import org.nanopub.Nanopub;
 import org.nanopub.NanopubUtils;
+import org.nanopub.UrlGuard;
 import org.nanopub.extra.security.KeyDeclaration;
 import org.nanopub.extra.security.MalformedCryptoElementException;
 import org.nanopub.extra.server.GetNanopub;
@@ -81,21 +82,28 @@ public class IntroNanopub implements Serializable {
     }
 
     /**
-     * Extract the IntroNanopub for a userId.
+     * Extract the IntroNanopub for a userId. No more than {@link UrlGuard#MAX_RESPONSE_BYTES}
+     * are read of the answer.
      *
      * @param userId     the userId to extract the IntroNanopub for
-     * @param httpClient the HttpClient to use for fetching the IntroNanopub
+     * @param httpClient the HttpClient to use for fetching the IntroNanopub, or null for one
+     *                   that fetches public web addresses only, see {@link UrlGuard}
      * @return the IntroExtractor containing the extracted data
      * @throws java.io.IOException                               if there is an error fetching the IntroNanopub
      * @throws org.eclipse.rdf4j.common.exception.RDF4JException if there is an error parsing the RDF data
      */
     public static IntroExtractor extract(String userId, HttpClient httpClient) throws IOException, RDF4JException {
-        if (httpClient == null) httpClient = NanopubUtils.getHttpClient();
         HttpGet get = null;
         try {
             get = new HttpGet(userId);
         } catch (IllegalArgumentException ex) {
             throw new IOException("invalid URL: " + userId);
+        }
+        if (httpClient == null) {
+            // The address of a user can come from a nanopublication, so without a client from
+            // the caller only a public web address is fetched.
+            UrlGuard.check(userId);
+            httpClient = NanopubUtils.getPublicOnlyHttpClient();
         }
         get.setHeader("Accept", "text/turtle");
         InputStream in = null;
@@ -105,7 +113,7 @@ public class IntroNanopub implements Serializable {
                 EntityUtils.consumeQuietly(resp.getEntity());
                 throw new IOException(resp.getStatusLine().toString());
             }
-            in = resp.getEntity().getContent();
+            in = UrlGuard.limit(resp.getEntity().getContent());
             IntroExtractor ie = new IntroExtractor(userId);
             TurtleParser parser = new TurtleParser();
             parser.setRDFHandler(ie);
