@@ -1,3 +1,15 @@
+## [1.111.1](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.111.0...nanopub-1.111.1) (2027-01-02)
+
+### Bug Fixes
+
+* **fetch:** request only public web addresses where a URL comes from data ([72b4431](https://github.com/Nanopublication/nanopub-java/commit/72b44315764681dcad8e2f4f18a5dcca3ed69af2))
+* **html:** write a link only for a URI with an allowed scheme ([31206ad](https://github.com/Nanopublication/nanopub-java/commit/31206ad7b5a5e1fe696352b966a288e6d6df7e0a))
+
+### General maintenance
+
+* **release:** attach the CLI jar under both names again ([048fcc7](https://github.com/Nanopublication/nanopub-java/commit/048fcc7593b039e9836dcec1af369264b8c38552))
+* setting next snapshot version [skip ci] ([2e079c4](https://github.com/Nanopublication/nanopub-java/commit/2e079c4f1a2393fb4b129b10f260fb0e7b645d5e))
+
 ## [1.111.0](https://github.com/Nanopublication/nanopub-java/compare/nanopub-1.110.0...nanopub-1.111.0) (2027-01-01)
 
 ### Features
